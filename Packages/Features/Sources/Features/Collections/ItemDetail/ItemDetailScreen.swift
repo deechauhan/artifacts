@@ -15,6 +15,8 @@ struct ItemDetailScreen: View {
     @Environment(\.dismiss) private var dismiss
     /// This item, while its deletion waits for a yes (#260).
     @State private var deleting: Item?
+    /// Whether "Edit name" is showing (#281).
+    @State private var isRenaming = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var editing: EditedEntry?
@@ -59,6 +61,10 @@ struct ItemDetailScreen: View {
     private var menu: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Menu {
+                Button("Edit name", systemImage: "pencil") {
+                    isRenaming = true
+                }
+                .accessibilityIdentifier("editItemName")
                 Button("Delete \(item.name)", systemImage: "trash", role: .destructive) {
                     deleting = item
                 }
@@ -70,6 +76,7 @@ struct ItemDetailScreen: View {
             .accessibilityIdentifier("itemMenu")
             // On the button, so the question comes out of the menu that asked it.
             .confirmsItemDeletion($deleting, deleted: goBack)
+            .renamesItem(item, isRenaming: $isRenaming, merged: { dismiss() })
         }
     }
 

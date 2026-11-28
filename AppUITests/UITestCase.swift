@@ -160,7 +160,9 @@ class UITestCase: XCTestCase {
         // UI tests never touch the on-disk store or the network for films (`-sampleFilms`), and
         // skip first-launch onboarding unless a test is about it (`-onboarding`).
         let onboarding = arguments.contains("-onboarding") ? [] : ["-skipOnboarding"]
-        app.launchArguments = arguments + ["-inMemoryStore", "-disableTips", "-sampleFilms"] + onboarding
+        // The Journal's memories card (#279) only for tests about it: it asks where you live.
+        let memories = arguments.contains("-memories") ? [] : ["-skipMemories"]
+        app.launchArguments = arguments + ["-inMemoryStore", "-disableTips", "-sampleFilms"] + onboarding + memories
         app.launch()
         return app
     }
@@ -183,6 +185,18 @@ class UITestCase: XCTestCase {
         let settings = app.buttons["settingsButton"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
+    }
+
+    /// Settings → Photo memories (#290), scrolling to the row: Settings is a lazy list.
+    @MainActor
+    func openPhotoMemoriesSettings(_ app: XCUIApplication) {
+        openSettings(app)
+        let link = app.buttons["photoMemoriesLink"]
+        for _ in 0 ..< 6 where !link.waitForExistence(timeout: 1) {
+            app.swipeUp()
+        }
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "No Photo memories in Settings")
+        link.tap()
     }
 
     @MainActor

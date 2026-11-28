@@ -32,23 +32,11 @@ struct SettingsScreen: View {
                 }
                 Section("Photos") {
                     NavigationLink {
-                        WhereYouLiveView()
+                        PhotoMemoriesSettings()
                     } label: {
-                        Label("Where you live", systemImage: "house")
+                        Label("Photo memories", systemImage: "photo.on.rectangle.angled")
                     }
-                    .accessibilityIdentifier("whereYouLiveLink")
-                    NavigationLink {
-                        PhotoBackfillView()
-                    } label: {
-                        Label("Find places in my photos", systemImage: "photo.on.rectangle.angled")
-                    }
-                    .accessibilityIdentifier("photoPlacesLink")
-                    NavigationLink {
-                        PhotoInsightView()
-                    } label: {
-                        Label("Find keepsakes in my photos (Labs)", systemImage: "sparkle.magnifyingglass")
-                    }
-                    .accessibilityIdentifier("photoInsightLink")
+                    .accessibilityIdentifier("photoMemoriesLink")
                 }
                 Section {
                     OnThisDayReminderToggle()

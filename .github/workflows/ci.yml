@@ -103,3 +103,25 @@ jobs:
       shards: >-
         [{"name": "smoke", "tests": "-only-testing:ArtifactsUITests/LaunchTests/testLaunchShowsJournal
         -only-testing:ArtifactsUITests/QuickLogUITests/testAFilmIsLoggedAndACountryStamped"}]
+
+  # The main ruleset requires a check named "App / App build + UI test (smoke)". When the app job
+  # is skipped (a docs-only PR), GitHub reports only a skipped "App", so that check never exists
+  # and the PR can't merge. This job has that exact name, waits for the real one, and fails if it
+  # did: it passes only when the app job passed, or was skipped because no code changed.
+  app-gate:
+    name: App / App build + UI test (smoke)
+    needs: [changes, app]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check the app job
+        env:
+          CODE: ${{ needs.changes.outputs.code }}
+          APP: ${{ needs.app.result }}
+        run: |
+          if [ "$CODE" = "true" ] && [ "$APP" != "success" ]; then
+            echo "::error::The app build and UI tests did not pass: $APP"
+            exit 1
+          fi
+          echo "App job: $APP (code changed: $CODE)"

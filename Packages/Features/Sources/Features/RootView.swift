@@ -6,6 +6,8 @@ import SwiftUI
 public struct RootView: View {
     @AppStorage(OnboardingStore.completedKey) private var hasOnboarded = false
     @State private var lock = AppLockModel.standard()
+    /// Delete all data takes the app down while it deletes (#286).
+    @State private var eraser = DataEraser()
     @Environment(\.scenePhase) private var scenePhase
     private let skipsOnboarding = ProcessInfo.processInfo.arguments.contains("-skipOnboarding")
 
@@ -23,13 +25,32 @@ public struct RootView: View {
     }
 
     public var body: some View {
-        AppShellView()
-            .environment(lock)
-            .onboardingCover(isPresented: showsOnboarding) {
-                OnboardingFlow { hasOnboarded = true }
+        Group {
+            if eraser.isErasing {
+                ErasingView()
+            } else {
+                AppShellView()
             }
-            .appLockWindow(lock)
-            .onChange(of: scenePhase) { _, phase in lock.scenePhaseChanged(to: phase) }
+        }
+        .overlay(alignment: .top) {
+            if let outcome = eraser.outcome, !eraser.isErasing {
+                ErasedNotice(outcome: outcome) { eraser.outcome = nil }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .environment(eraser)
+        .environment(lock)
+        .onboardingCover(isPresented: showsOnboarding) {
+            OnboardingFlow { hasOnboarded = true }
+        }
+        .appLockWindow(lock)
+        .onChange(of: scenePhase) { _, phase in
+            lock.scenePhaseChanged(to: phase)
+            // Leaving the app with photos still to look through: ask iOS to carry on while charging.
+            if phase == .background {
+                MemoryScanBackground.scheduleIfNeeded()
+            }
+        }
     }
 }
 

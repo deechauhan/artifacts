@@ -63,10 +63,17 @@ struct JournalScreen: View {
         }
     }
 
+    private static let showsMemories = !ProcessInfo.processInfo.arguments.contains("-skipMemories")
+
     /// The Journal itself: the feed once there are entries, the empty Journal before.
     private var feed: some View {
         ScrollView {
-            Group {
+            VStack(alignment: .leading, spacing: Spacing.xl) {
+                // Memories from your photos, where you'll see them (#279). UI tests leave it out
+                // unless they're about it (`-memories`).
+                if Self.showsMemories {
+                    MemoriesCard()
+                }
                 let months = JournalMonths.group(entries)
                 if months.isEmpty {
                     emptyJournal

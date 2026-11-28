@@ -23,6 +23,7 @@ struct ArtifactsApp: App {
     private let container: ModelContainer
 
     init() {
+        MemoryScanBackground.register()
         if arguments.contains("-resetState") {
             UserDefaults.standard.removeObject(forKey: AppTab.storageKey)
             UserDefaults.standard.removeObject(forKey: "seal.hasLearnedHold")
@@ -30,6 +31,7 @@ struct ArtifactsApp: App {
             UserDefaults.standard.removeObject(forKey: "cabinet.front")
             AppLockDefaults.reset()
             HomeStore().reset()
+            PhotoMemories.reset()
         }
         do {
             container = try ArtifactsStore.makeContainer(arguments.contains("-inMemoryStore") ? .inMemory : .standard)
