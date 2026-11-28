@@ -25,9 +25,23 @@ public struct VisitDecisions {
         defaults.set(Array(handled.union([id])).sorted(), forKey: key)
     }
 
+    /// Countries the owner isn't interested in: trips there are never suggested (#276).
+    public var ignoredCountries: Set<String> {
+        Set(defaults.stringArray(forKey: ignoredKey) ?? [])
+    }
+
+    public func ignoreCountry(_ code: String) {
+        defaults.set(Array(ignoredCountries.union([code.uppercased()])).sorted(), forKey: ignoredKey)
+    }
+
+    private var ignoredKey: String {
+        key + ".ignoredCountries"
+    }
+
     /// Forgets every decision, so dismissed visits are suggested again.
     public func reset() {
         defaults.removeObject(forKey: key)
+        defaults.removeObject(forKey: ignoredKey)
     }
 }
 
@@ -47,6 +61,13 @@ public extension Repository {
                   !home.isHome(countryCode: code, on: visit.start) else { return false }
             return !hasEntry(inCountry: code, near: visit, calendar: calendar)
         }
+    }
+
+    /// Whether `countryCode` is already stamped: it has an item in Countries with an entry. A new
+    /// trip there is "another trip", and adds an entry rather than a new stamp (#276).
+    func isStamped(countryCode: String) -> Bool {
+        let items = (try? context.fetch(FetchDescriptor<Item>())) ?? []
+        return items.contains { $0.countryCode?.uppercased() == countryCode.uppercased() && !($0.entries ?? []).isEmpty }
     }
 
     /// Adds a suggested visit to the keepsakes: the country is stamped in Countries (once, however

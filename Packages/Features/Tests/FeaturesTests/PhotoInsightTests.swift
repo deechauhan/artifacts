@@ -251,5 +251,6 @@ struct MemoriesQueueTests {
         let unnamed = MomentGuess(kind: .films, name: nil, confidence: 0.7, reasons: ["A cinema ticket"])
         #expect(MemoryText.title(.moment(moment("f", daysAgo: 1, guess: unnamed))) == "A film?")
         #expect(MemoryText.title(.trip(trip("t", daysAgo: 5))) == "A trip to 🇵🇹 Portugal")
+        #expect(MemoryText.title(.trip(trip("t", daysAgo: 5)), isRepeat: true) == "Another trip to 🇵🇹 Portugal")
     }
 }

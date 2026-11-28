@@ -177,6 +177,12 @@ private struct MemoryView: View {
     @State private var thumbnails: [Data] = []
     @State private var name = ""
 
+    /// A trip to a country that's already stamped: "another trip", adding an entry, not a stamp.
+    private var isRepeat: Bool {
+        guard case let .trip(visit) = memory, let code = visit.countryCode else { return false }
+        return repository.isStamped(countryCode: code)
+    }
+
     private var needsName: Bool {
         if case let .moment(finding) = memory {
             return finding.verdict?.name == nil
@@ -207,7 +213,7 @@ private struct MemoryView: View {
                 }
                 .accessibilityHidden(true)
             }
-            Text(MemoryText.title(memory))
+            Text(MemoryText.title(memory, isRepeat: isRepeat))
                 .typeToken(.title)
                 .foregroundStyle(Palette.textPrimary.color)
                 .accessibilityIdentifier("memoryTitle")
@@ -228,9 +234,21 @@ private struct MemoryView: View {
                 .disabled(needsName && name.trimmingCharacters(in: .whitespaces).isEmpty)
                 .accessibilityIdentifier("memoryKeep")
                 Spacer()
-                Button("Not this", systemImage: "xmark") { model.notThis(memory) }
-                    .foregroundStyle(Palette.textSecondary.color)
-                    .accessibilityIdentifier("memoryNotThis")
+                Menu {
+                    Button("Not this one", systemImage: "xmark") { model.notThis(memory) }
+                    if case let .trip(visit) = memory, let name = visit.countryName {
+                        Button("Never suggest trips to \(name)", systemImage: "nosign") {
+                            model.neverSuggest(countryOf: visit)
+                        }
+                        .accessibilityIdentifier("memoryNeverCountry")
+                    }
+                } label: {
+                    Label("Not this", systemImage: "xmark")
+                } primaryAction: {
+                    model.notThis(memory)
+                }
+                .foregroundStyle(Palette.textSecondary.color)
+                .accessibilityIdentifier("memoryNotThis")
             }
         }
         .task {
@@ -241,11 +259,11 @@ private struct MemoryView: View {
 
 /// The words for a memory.
 enum MemoryText {
-    static func title(_ memory: Memory) -> String {
+    static func title(_ memory: Memory, isRepeat: Bool = false) -> String {
         switch memory {
         case let .trip(visit):
             let flag = visit.countryCode.flatMap { CountryCatalog.shared.country(code: $0)?.flag } ?? ""
-            return "A trip to \(flag) \(visit.countryName ?? "somewhere")"
+            return "\(isRepeat ? "Another trip" : "A trip") to \(flag) \(visit.countryName ?? "somewhere")"
         case let .moment(finding):
             guard let guess = finding.verdict else { return "Something to keep?" }
             let kind = switch guess.kind {

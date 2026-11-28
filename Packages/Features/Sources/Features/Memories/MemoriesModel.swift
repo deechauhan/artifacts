@@ -87,9 +87,11 @@ final class MemoriesModel {
 
     /// Trips not already dealt with, and never to the country you lived in at the time.
     private var tripsToOffer: [VisitCluster] {
-        let handled = VisitDecisions().handled
+        let decisions = VisitDecisions()
+        let handled = decisions.handled
+        let ignored = decisions.ignoredCountries
         return trips.filter { visit in
-            guard !handled.contains(visit.id), let code = visit.countryCode else { return false }
+            guard !handled.contains(visit.id), let code = visit.countryCode, !ignored.contains(code) else { return false }
             return !home.isHome(countryCode: code, on: visit.start)
         }
     }
@@ -160,6 +162,13 @@ final class MemoriesModel {
             guard !trimmed.isEmpty else { return }
             scanner.keep(finding, named: trimmed, repository: repository)
         }
+    }
+
+    /// Not interested in trips to this country: every suggestion for it goes, now and later (#276).
+    func neverSuggest(countryOf visit: VisitCluster) {
+        guard let code = visit.countryCode else { return }
+        VisitDecisions().ignoreCountry(code)
+        trips.removeAll { $0.countryCode == code }
     }
 
     /// Turns the memory down: it isn't offered again.

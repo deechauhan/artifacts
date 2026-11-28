@@ -67,7 +67,7 @@ final class PhotoBackfill {
             // Done at the end of the library; a page that didn't move on would loop for ever, so
             // it counts as the end too.
             if page.next >= page.total || page.next <= before {
-                visits = VisitClusterer.clusters(from: sightings)
+                visits = TripMerger.merge(VisitClusterer.clusters(from: sightings))
                 phase = .finished
                 return
             }
