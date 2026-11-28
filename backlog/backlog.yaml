@@ -5,7 +5,7 @@
 # points: Fibonacci story points. priority: P0 (MVP-critical) / P1 / P2.
 # sprint: index into `sprints`. milestone: key into `milestones`.
 
-repo: deechauhan/asvada
+repo: deechauhan/artifacts
 project_title: Artifacts
 
 sprints:
