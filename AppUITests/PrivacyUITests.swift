@@ -7,6 +7,10 @@ final class PrivacyUITests: UITestCase {
         let app = launch(["-resetState"])
         openSettings(app)
         let link = app.buttons["privacyLink"]
+        // Settings is a lazy list: the link only exists once scrolled to.
+        for _ in 0 ..< 6 where !link.waitForExistence(timeout: 1) {
+            app.swipeUp()
+        }
         XCTAssertTrue(link.waitForExistence(timeout: 10), "No privacy page in Settings")
         link.tap()
         XCTAssertTrue(app.navigationBars["Privacy"].waitForExistence(timeout: 5))

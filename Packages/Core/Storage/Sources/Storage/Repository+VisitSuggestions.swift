@@ -33,15 +33,18 @@ public struct VisitDecisions {
 
 public extension Repository {
     /// The visits worth suggesting: not already dealt with, in a country (the only place a photo
-    /// scan can name), and not already in the keepsakes (that country already has an entry within
-    /// a day of the visit's dates). Earliest first.
+    /// scan can name), not in the country you lived in at the time (home is never a trip, #275),
+    /// and not already in the keepsakes (that country already has an entry within a day of the
+    /// visit's dates). Earliest first.
     func pendingVisits(
         from visits: [VisitCluster],
         handled: Set<String>,
+        home: HomeHistory = HomeHistory(),
         calendar: Calendar = .current,
     ) -> [VisitCluster] {
         visits.filter { visit in
-            guard !handled.contains(visit.id), let code = visit.countryCode else { return false }
+            guard !handled.contains(visit.id), let code = visit.countryCode,
+                  !home.isHome(countryCode: code, on: visit.start) else { return false }
             return !hasEntry(inCountry: code, near: visit, calendar: calendar)
         }
     }

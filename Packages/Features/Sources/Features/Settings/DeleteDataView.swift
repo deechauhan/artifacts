@@ -91,6 +91,9 @@ struct DeleteDataView: View {
         do {
             let deleted = try Repository(context: context).eraseEverything()
             frontID = ""
+            // Where you live goes too, and with it, which photo visits were dealt with (#275).
+            HomeStore().reset()
+            VisitDecisions().reset()
             let summary = RestoreText.summary(deleted)
             stage = .deleted(summary.isEmpty ? "There was nothing to delete." : "Deleted \(summary).")
         } catch {

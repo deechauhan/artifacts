@@ -32,6 +32,12 @@ struct SettingsScreen: View {
                 }
                 Section("Photos") {
                     NavigationLink {
+                        WhereYouLiveView()
+                    } label: {
+                        Label("Where you live", systemImage: "house")
+                    }
+                    .accessibilityIdentifier("whereYouLiveLink")
+                    NavigationLink {
                         PhotoBackfillView()
                     } label: {
                         Label("Find places in my photos", systemImage: "photo.on.rectangle.angled")
