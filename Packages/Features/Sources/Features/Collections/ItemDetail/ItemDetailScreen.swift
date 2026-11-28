@@ -43,6 +43,11 @@ struct ItemDetailScreen: View {
     }
 
     var body: some View {
+        page
+            .claimsDrawer(collection)
+    }
+
+    private var page: some View {
         List {
             Group {
                 if let collection {

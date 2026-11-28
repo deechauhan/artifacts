@@ -91,6 +91,7 @@ struct OpenDrawer: View {
         .navigationTitle(collection.name)
         .navigationBarTitleDisplayModeInline()
         .toolbar { toolbar }
+        .claimsDrawer(collection)
         .navigationDestination(item: $lifted) { item in
             ItemDetailScreen(item: item)
                 .zoomTransition(id: item.id.uuidString, in: cardZoom)
