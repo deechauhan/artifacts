@@ -21,9 +21,11 @@ public struct PlaceDetails: Sendable, Equatable {
     }
 }
 
-/// The place details kept in an item's `metadataJSON`.
+/// What's kept in an item's `metadataJSON`: a place's address, and the photo chosen as its cover
+/// (#282). Everything is optional, so older data and backups read as they were.
 struct PlaceMetadata: Codable, Equatable {
     var address: String?
+    var coverPhotoID: UUID?
 }
 
 public extension Repository {
@@ -36,16 +38,26 @@ public extension Repository {
         item.longitude = place.longitude
         item.countryCode = place.countryCode ?? item.countryCode
         if let address = place.address {
-            item.metadataJSON = try? JSONEncoder().encode(PlaceMetadata(address: address))
+            // Keep whatever else is in there (the chosen cover), not just the address.
+            var metadata = item.placeMetadata
+            metadata.address = address
+            item.metadataJSON = try? JSONEncoder().encode(metadata)
         }
         return item
+    }
+}
+
+extension Item {
+    /// What's kept in `metadataJSON`, or nothing if there's none (or it isn't ours).
+    var placeMetadata: PlaceMetadata {
+        guard let metadataJSON else { return PlaceMetadata() }
+        return (try? JSONDecoder().decode(PlaceMetadata.self, from: metadataJSON)) ?? PlaceMetadata()
     }
 }
 
 public extension Item {
     /// The address kept when the place was found, if any.
     var placeAddress: String? {
-        guard let metadataJSON else { return nil }
-        return (try? JSONDecoder().decode(PlaceMetadata.self, from: metadataJSON))?.address
+        placeMetadata.address
     }
 }

@@ -60,6 +60,11 @@ struct RiffleCardView: View {
             ItemKeepsake(item: item, collection: collection, rank: rank)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityElement(children: .combine)
+                // Its photo, stuck on a corner of the card (#282).
+                .overlay(alignment: .bottomTrailing) {
+                    CoverPolaroid(item: item, side: width / 5)
+                        .offset(x: Spacing.medium, y: Spacing.large)
+                }
         case let .guide(title, detail):
             VStack(spacing: Spacing.small) {
                 Text(title)

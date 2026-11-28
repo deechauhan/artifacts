@@ -92,10 +92,21 @@ struct ItemDetailScreen: View {
                 if let collection {
                     ItemKeepsake(item: item, collection: collection, rank: rank.map { $0 + 1 })
                         .frame(maxWidth: .infinity)
+                        .overlay(alignment: .bottomTrailing) {
+                            // Hanging below the keepsake, so it doesn't hide what's on it.
+                            CoverPolaroid(item: item, side: 84)
+                                .offset(x: -Spacing.small, y: 56)
+                        }
                     header(collection)
                 }
                 if !photos.isEmpty {
-                    PhotoStrip(photos: photos)
+                    PhotoStrip(
+                        photos: photos,
+                        coverID: repository.coverPhoto(of: item)?.id,
+                        chosen: item.chosenCoverID != nil,
+                    ) { photo in
+                        try? repository.setCover(photo, for: item)
+                    }
                 }
                 ForEach(item.entriesNewestFirst) { entry in
                     entryRow(entry)
@@ -269,6 +280,11 @@ private struct EntryRow: View {
 /// Every photo of the thing, newest entry first.
 private struct PhotoStrip: View {
     let photos: [Photo]
+    /// The photo that's the cover now, and whether it was chosen (else it's just the newest).
+    let coverID: UUID?
+    let chosen: Bool
+    /// Chooses a photo as the cover; nil goes back to the newest.
+    let setCover: (Photo?) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -280,7 +296,24 @@ private struct PhotoStrip: View {
                             .scaledToFill()
                             .frame(width: 96, height: 96)
                             .clipShape(RoundedRectangle(cornerRadius: Radius.small))
-                            .accessibilityLabel(Self.label(for: photo))
+                            .accessibilityLabel(Self.label(for: photo) + (photo.id == coverID ? ", the cover" : ""))
+                            .overlay(alignment: .topLeading) {
+                                if photo.id == coverID {
+                                    Image(systemName: "pin.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(Palette.saffron.color)
+                                        .padding(Spacing.xs)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                            .contextMenu {
+                                Button("Use as the cover", systemImage: "pin") { setCover(photo) }
+                                    .disabled(photo.id == coverID && chosen)
+                                if chosen {
+                                    Button("Back to the newest photo", systemImage: "arrow.uturn.backward") { setCover(nil) }
+                                }
+                            }
+                            .accessibilityAction(named: "Use as the cover") { setCover(photo) }
                     }
                 }
             }
