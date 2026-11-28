@@ -14,9 +14,12 @@ struct PhotoMoment: Identifiable, Equatable {
     /// Every photo in it, oldest first.
     let photoIDs: [String]
 
-    /// Up to `count` photos spread through the moment: what gets looked at.
+    /// Up to `count` photos spread through the moment, first and last included: what gets looked
+    /// at. One sample is the middle photo (spreading one would divide by zero, #284).
     func samples(_ count: Int = 3) -> [String] {
+        guard count > 0, !photoIDs.isEmpty else { return [] }
         guard photoIDs.count > count else { return photoIDs }
+        guard count > 1 else { return [photoIDs[photoIDs.count / 2]] }
         let step = Double(photoIDs.count - 1) / Double(count - 1)
         return (0 ..< count).map { photoIDs[Int((Double($0) * step).rounded())] }
     }

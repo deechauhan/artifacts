@@ -40,6 +40,18 @@ struct MomentGrouperTests {
         let small = PhotoMoment(id: "1", start: origin, end: origin, centre: cafe, photoIDs: ["1", "2"])
         #expect(small.samples(3) == ["1", "2"])
     }
+
+    /// A single sample of a moment of several photos crashed the Labs screen on TestFlight (#284).
+    @Test func anyNumberOfSamplesIsSafe() {
+        let moment = PhotoMoment(id: "1", start: origin, end: origin, centre: cafe, photoIDs: (1 ... 5).map(String.init))
+        #expect(moment.samples(1) == ["3"])
+        #expect(moment.samples(0).isEmpty)
+        #expect(moment.samples(-2).isEmpty)
+        #expect(moment.samples(2) == ["1", "5"])
+        #expect(moment.samples(9) == ["1", "2", "3", "4", "5"])
+        let empty = PhotoMoment(id: "0", start: origin, end: origin, centre: cafe, photoIDs: [])
+        #expect(empty.samples(1).isEmpty)
+    }
 }
 
 struct MomentClassifierTests {
