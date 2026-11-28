@@ -252,5 +252,7 @@ struct MemoriesQueueTests {
         #expect(MemoryText.title(.moment(moment("f", daysAgo: 1, guess: unnamed))) == "A film?")
         #expect(MemoryText.title(.trip(trip("t", daysAgo: 5))) == "A trip to 🇵🇹 Portugal")
         #expect(MemoryText.title(.trip(trip("t", daysAgo: 5)), isRepeat: true) == "Another trip to 🇵🇹 Portugal")
+        #expect(MemoryText.title(.trip(trip("t", daysAgo: 5)), city: "Lisbon") == "A trip to Lisbon, 🇵🇹 Portugal")
+        #expect(MemoryText.title(.trip(trip("t", daysAgo: 5)), city: "Portugal") == "A trip to 🇵🇹 Portugal")
     }
 }

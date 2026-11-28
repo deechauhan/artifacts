@@ -50,6 +50,7 @@ public enum TripMerger {
             sampleIDs: spread(first.sampleIDs + second.sampleIDs),
             countryCode: first.countryCode,
             countryName: first.countryName,
+            memberIDs: first.memberIDs + second.memberIDs,
         )
     }
 

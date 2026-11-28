@@ -17,7 +17,7 @@ struct MemoriesCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
             if model.needsHome {
-                HomeQuestionCard { model.setHome(countryCode: $0) }
+                HomeQuestionCard { model.setHome(countryCode: $0, repository: repository) }
             } else {
                 switch model.phase {
                 case .invite:
@@ -176,6 +176,8 @@ private struct MemoryView: View {
     let repository: Repository
     @State private var thumbnails: [Data] = []
     @State private var name = ""
+    /// The city a trip was in, once Apple Maps has named it (#277).
+    @State private var city: String?
 
     /// A trip to a country that's already stamped: "another trip", adding an entry, not a stamp.
     private var isRepeat: Bool {
@@ -213,7 +215,7 @@ private struct MemoryView: View {
                 }
                 .accessibilityHidden(true)
             }
-            Text(MemoryText.title(memory, isRepeat: isRepeat))
+            Text(MemoryText.title(memory, isRepeat: isRepeat, city: city))
                 .typeToken(.title)
                 .foregroundStyle(Palette.textPrimary.color)
                 .accessibilityIdentifier("memoryTitle")
@@ -227,7 +229,7 @@ private struct MemoryView: View {
             }
             HStack {
                 Button("Keep", systemImage: "checkmark") {
-                    model.keep(memory, named: needsName ? name : nil, repository: repository)
+                    model.keep(memory, named: needsName ? name : nil, city: city, repository: repository)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Palette.brand.color)
@@ -235,17 +237,17 @@ private struct MemoryView: View {
                 .accessibilityIdentifier("memoryKeep")
                 Spacer()
                 Menu {
-                    Button("Not this one", systemImage: "xmark") { model.notThis(memory) }
+                    Button("Not this one", systemImage: "xmark") { model.notThis(memory, repository: repository) }
                     if case let .trip(visit) = memory, let name = visit.countryName {
                         Button("Never suggest trips to \(name)", systemImage: "nosign") {
-                            model.neverSuggest(countryOf: visit)
+                            model.neverSuggest(countryOf: visit, repository: repository)
                         }
                         .accessibilityIdentifier("memoryNeverCountry")
                     }
                 } label: {
                     Label("Not this", systemImage: "xmark")
                 } primaryAction: {
-                    model.notThis(memory)
+                    model.notThis(memory, repository: repository)
                 }
                 .foregroundStyle(Palette.textSecondary.color)
                 .accessibilityIdentifier("memoryNotThis")
@@ -254,16 +256,24 @@ private struct MemoryView: View {
         .task {
             thumbnails = await SystemPhotoLibrary().thumbnails(for: memory.sampleIDs)
         }
+        .task(id: memory.id) {
+            if case let .trip(visit) = memory {
+                city = await CityNamer.city(at: visit.centre)
+            }
+        }
     }
 }
 
 /// The words for a memory.
 enum MemoryText {
-    static func title(_ memory: Memory, isRepeat: Bool = false) -> String {
+    static func title(_ memory: Memory, isRepeat: Bool = false, city: String? = nil) -> String {
         switch memory {
         case let .trip(visit):
             let flag = visit.countryCode.flatMap { CountryCatalog.shared.country(code: $0)?.flag } ?? ""
-            return "\(isRepeat ? "Another trip" : "A trip") to \(flag) \(visit.countryName ?? "somewhere")"
+            let country = visit.countryName ?? "somewhere"
+            // "A trip to Lisbon, 🇵🇹 Portugal"; a city that is the country's own name isn't said twice.
+            let place = city.flatMap { $0 == country ? nil : "\($0), " } ?? ""
+            return "\(isRepeat ? "Another trip" : "A trip") to \(place)\(flag) \(country)"
         case let .moment(finding):
             guard let guess = finding.verdict else { return "Something to keep?" }
             let kind = switch guess.kind {
