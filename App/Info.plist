@@ -3,6 +3,15 @@
 <!-- Merged with the generated Info.plist (GENERATE_INFOPLIST_FILE). Only custom keys live here. -->
 <plist version="1.0">
 <dict>
+	<!-- The whole-library photo scan carries on while the phone charges (#290). -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>app.artifacts.Artifacts.memories-scan</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>processing</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<!-- Plain background matching Palette.background (light and dark) so launch blends into the app. -->

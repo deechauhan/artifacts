@@ -7,9 +7,7 @@ final class PhotoPlacesUITests: UITestCase {
     @MainActor
     func testSettingsLeadsToTheScreenThatExplainsWhatItReads() {
         let app = launch(["-resetState"])
-        let settings = app.buttons["settingsButton"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 10))
-        settings.tap()
+        openPhotoMemoriesSettings(app)
         let link = app.buttons["photoPlacesLink"]
         XCTAssertTrue(link.waitForExistence(timeout: 10), "No way to find places in photos in Settings")
         link.tap()

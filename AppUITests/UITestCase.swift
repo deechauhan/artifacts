@@ -187,6 +187,18 @@ class UITestCase: XCTestCase {
         settings.tap()
     }
 
+    /// Settings → Photo memories (#290), scrolling to the row: Settings is a lazy list.
+    @MainActor
+    func openPhotoMemoriesSettings(_ app: XCUIApplication) {
+        openSettings(app)
+        let link = app.buttons["photoMemoriesLink"]
+        for _ in 0 ..< 6 where !link.waitForExistence(timeout: 1) {
+            app.swipeUp()
+        }
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "No Photo memories in Settings")
+        link.tap()
+    }
+
     @MainActor
     func attachScreenshot(of app: XCUIApplication, named name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())

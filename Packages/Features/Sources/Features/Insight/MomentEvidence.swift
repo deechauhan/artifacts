@@ -2,7 +2,7 @@ import Foundation
 import Model
 
 /// What kind of place a nearby point of interest is, as far as keepsakes care.
-enum NearbyKind: String, Equatable, Sendable {
+enum NearbyKind: String, Codable, Equatable, Sendable {
     case cafe
     case bakery
     case restaurant
@@ -13,7 +13,7 @@ enum NearbyKind: String, Equatable, Sendable {
 }
 
 /// A point of interest near a moment, from MapKit.
-struct NearbyPlace: Equatable, Sendable {
+struct NearbyPlace: Codable, Equatable, Sendable {
     let name: String
     let kind: NearbyKind
     /// How far from the moment's centre, in metres.
@@ -22,7 +22,7 @@ struct NearbyPlace: Equatable, Sendable {
 
 /// Everything looked at for one moment (#267): what its photos show, any text in them, and
 /// what's nearby. All found on the phone.
-struct MomentEvidence: Equatable, Sendable {
+struct MomentEvidence: Codable, Equatable, Sendable {
     /// Vision's labels for the photos, with the highest confidence any photo gave each (0...1).
     var labels: [String: Double] = [:]
     /// Lines of text read from the photos.
@@ -37,7 +37,7 @@ struct MomentEvidence: Equatable, Sendable {
 }
 
 /// A guess at what a moment was: which kind of collection, and the thing's name when known.
-struct MomentGuess: Equatable, Sendable {
+struct MomentGuess: Codable, Equatable, Sendable {
     let kind: CollectionKind
     /// The café, restaurant, airline or film, when the evidence names it.
     let name: String?

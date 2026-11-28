@@ -15,7 +15,7 @@ struct MemoriesCard: View {
     }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: Spacing.medium) {
             if model.needsHome {
                 HomeQuestionCard { model.setHome(countryCode: $0) }
             } else {
@@ -24,25 +24,20 @@ struct MemoriesCard: View {
                     invite
                 case .denied:
                     EmptyView()
-                case .looking:
-                    card {
-                        ProgressView("Looking through your photos…")
-                            .typeToken(.callout)
-                            .accessibilityIdentifier("memoriesLooking")
-                    }
-                case .ready:
+                case .allowed:
                     if let memory = model.current {
                         MemoryView(memory: memory, remaining: model.queue.count, model: model, repository: repository)
                             .id(memory.id)
                             .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
                     }
+                    ScanProgressView(scanner: model.scanner) { model.start(repository: repository) }
                 }
             }
         }
         .animation(.default, value: model.queue.map(\.id))
         .task(id: model.needsHome) {
             guard !model.needsHome else { return }
-            await model.lookIfDue(repository: repository)
+            await model.resumeIfNeeded(repository: repository)
         }
     }
 
@@ -54,14 +49,23 @@ struct MemoriesCard: View {
                 .accessibilityAddTraits(.isHeader)
             Text(
                 """
-                Artifacts can look through your photos for trips, cafés, restaurants, flights and films, \
-                and offer them to keep. It reads them on this phone; nothing is uploaded.
+                Artifacts can look through all your photos for trips, cafés, restaurants, flights and \
+                films, and offer them to keep. It reads them on this phone; nothing is uploaded.
+                """,
+            )
+            .typeToken(.callout)
+            .foregroundStyle(Palette.textSecondary.color)
+            Text(
+                """
+                A big library takes a while, from minutes to an hour. Keep using the app: it carries \
+                on in the background, and again whenever your phone is charging. Memories appear here \
+                as they're found, newest first.
                 """,
             )
             .typeToken(.callout)
             .foregroundStyle(Palette.textSecondary.color)
             Button("Look through my photos", systemImage: "photo.on.rectangle.angled") {
-                Task { await model.lookIfDue(repository: repository, force: true) }
+                model.start(repository: repository)
             }
             .buttonStyle(.borderedProminent)
             .tint(Palette.brand.color)
@@ -216,5 +220,62 @@ enum MemoryText {
             let why = finding.verdict?.reasons.first ?? ""
             return [when, why].filter { !$0.isEmpty }.joined(separator: " · ")
         }
+    }
+}
+
+/// Where the scan has got to, with Pause and Resume (#290). Hidden once everything's been looked
+/// at and there's nothing new.
+private struct ScanProgressView: View {
+    let scanner: MemoryScanner
+    let resume: () -> Void
+
+    var body: some View {
+        switch scanner.phase {
+        case .idle, .denied, .finished:
+            EmptyView()
+        case .reading:
+            row {
+                ProgressView("Counting your photos…")
+                    .typeToken(.callout)
+            }
+        case .scanning, .paused:
+            row {
+                ProgressView(value: scanner.state.progress) {
+                    Text("Looking through your photos")
+                        .typeToken(.callout)
+                        .foregroundStyle(Palette.textPrimary.color)
+                } currentValueLabel: {
+                    Text("\(scanner.state.processed.count.formatted()) of \(scanner.state.total.formatted()) moments")
+                        .typeToken(.caption)
+                        .foregroundStyle(Palette.textSecondary.color)
+                }
+                .tint(Palette.brand.color)
+                Text(
+                    scanner.phase == .paused
+                        ? "Paused. It carries on when you resume, and while your phone is charging."
+                        : "Keep using the app. It carries on in the background while your phone is charging.",
+                )
+                .typeToken(.caption)
+                .foregroundStyle(Palette.textSecondary.color)
+                if scanner.phase == .scanning {
+                    Button("Pause", systemImage: "pause.circle") { scanner.pause() }
+                        .accessibilityIdentifier("scanPause")
+                } else {
+                    Button("Resume", systemImage: "play.circle", action: resume)
+                        .accessibilityIdentifier("scanResume")
+                }
+            }
+        }
+    }
+
+    private func row(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            content()
+        }
+        .padding(Spacing.large)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.surface.color.opacity(0.6), in: RoundedRectangle(cornerRadius: Radius.medium))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("scanProgress")
     }
 }

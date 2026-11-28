@@ -44,7 +44,13 @@ public struct RootView: View {
             OnboardingFlow { hasOnboarded = true }
         }
         .appLockWindow(lock)
-        .onChange(of: scenePhase) { _, phase in lock.scenePhaseChanged(to: phase) }
+        .onChange(of: scenePhase) { _, phase in
+            lock.scenePhaseChanged(to: phase)
+            // Leaving the app with photos still to look through: ask iOS to carry on while charging.
+            if phase == .background {
+                MemoryScanBackground.scheduleIfNeeded()
+            }
+        }
     }
 }
 

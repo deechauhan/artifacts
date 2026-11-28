@@ -6,8 +6,8 @@ import Photos
 import Storage
 
 /// One moment the scan thinks is worth keeping (#267), with everything it looked at.
-struct InsightFinding: Identifiable, Equatable {
-    enum Status: Equatable {
+struct InsightFinding: Identifiable, Equatable, Codable {
+    enum Status: String, Codable, Equatable {
         case suggested
         case added
         case dismissed
@@ -94,12 +94,12 @@ final class PhotoInsight {
         let moments = MomentGrouper.moments(from: sightings).reversed()
         total = moments.count
         phase = .looking
-        var places = PlaceCache()
+        var analyzer = MomentAnalyzer()
         for moment in moments {
             if stopRequested {
                 break
             }
-            await look(at: moment, places: &places)
+            await look(at: moment, analyzer: &analyzer)
             looked += 1
             elapsed = clock.now - started
         }
@@ -107,44 +107,19 @@ final class PhotoInsight {
         phase = .finished
     }
 
-    private func look(at moment: PhotoMoment, places: inout PlaceCache) async {
-        var evidence = MomentEvidence()
-        var readAny = false
-        for id in moment.samples() {
-            guard let image = await PhotoReader.image(id: id) else { continue }
-            readAny = true
-            let read = await PhotoReader.read(image)
-            evidence.labels.merge(read.labels) { max($0, $1) }
-            evidence.text += read.text
+    private func look(at moment: PhotoMoment, analyzer: inout MomentAnalyzer) async {
+        let analysis = await analyzer.analyze(moment)
+        if analysis.askedMaps {
+            placeLookups += 1
         }
-        guard readAny else {
-            offPhone += 1
-            return
-        }
-        let worthAsking = MomentClassifier.wantsPlaces(evidence)
-        if worthAsking {
-            if let cached = places[moment.centre] {
-                evidence.places = cached
-            } else {
-                placeLookups += 1
-                evidence.places = await NearbyPlaces.around(moment.centre)
-                places[moment.centre] = evidence.places
-                // MapKit limits how often an app may ask: stay well under it.
-                try? await Task.sleep(for: .milliseconds(400))
-            }
-        }
-        let rules = MomentClassifier.guess(evidence)
-        let asksModel = ModelJudge.isAvailable && (worthAsking || rules != nil)
-        var model: MomentGuess?
-        if asksModel {
+        if analysis.askedModel {
             modelCalls += 1
-            model = await ModelJudge.judge(evidence, at: moment.start)
         }
-        guard rules != nil || model != nil else {
-            nothing += 1
-            return
+        switch analysis.outcome {
+        case .offPhone: offPhone += 1
+        case .nothing: nothing += 1
+        case let .finding(finding): findings.append(finding)
         }
-        findings.append(InsightFinding(moment: moment, evidence: evidence, rules: rules, model: model, modelAsked: asksModel))
     }
 
     /// Adds a finding as an entry on the day it happened, in the first collection of its kind:
@@ -154,9 +129,13 @@ final class PhotoInsight {
               let collection = try repository.collections().first(where: { $0.kind == guess.kind })
         else { return }
         let item = repository.upsertItem(named: name, externalRef: nil, in: collection)
-        _ = repository.addEntry(to: item, date: finding.moment.start)
+        let entry = repository.addEntry(to: item, date: finding.moment.start)
         try repository.save()
         setStatus(.added, of: finding)
+        let ids = finding.moment.samples(KeptPhotos.limit)
+        Task { @MainActor in
+            await KeptPhotos.attach(ids: ids, to: entry, repository: repository)
+        }
     }
 
     func dismiss(_ finding: InsightFinding) {
@@ -181,10 +160,13 @@ final class PhotoInsight {
     }
 
     /// Photos taken since `date` that have a place, read with PhotoKit off the main thread.
-    private static func sightings(since date: Date) async -> [PhotoSighting] {
+    /// `since` nil reads the whole library.
+    static func sightings(since date: Date?) async -> [PhotoSighting] {
         await Task.detached(priority: .utility) {
             let options = PHFetchOptions()
-            options.predicate = NSPredicate(format: "creationDate >= %@", date as NSDate)
+            if let date {
+                options.predicate = NSPredicate(format: "creationDate >= %@", date as NSDate)
+            }
             options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
             let assets = PHAsset.fetchAssets(with: .image, options: options)
             var sightings: [PhotoSighting] = []
@@ -198,20 +180,5 @@ final class PhotoInsight {
             }
             return sightings
         }.value
-    }
-}
-
-/// Places already looked up, by point rounded to about 50 m, so a café visited twice is asked
-/// about once.
-private struct PlaceCache {
-    private var places: [String: [NearbyPlace]] = [:]
-
-    subscript(point: GeoPoint) -> [NearbyPlace]? {
-        get { places[Self.key(point)] }
-        set { places[Self.key(point)] = newValue }
-    }
-
-    private static func key(_ point: GeoPoint) -> String {
-        String(format: "%.4f,%.4f", point.latitude, point.longitude)
     }
 }

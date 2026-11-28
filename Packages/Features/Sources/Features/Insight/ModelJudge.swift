@@ -56,13 +56,26 @@ enum ModelJudge {
     never make one up. For a film, the name is the film's title, not the cinema's.
     """
 
-    /// The model's guess, or nil for nothing (or when it isn't available or fails).
-    static func judge(_ evidence: MomentEvidence, at date: Date) async -> MomentGuess? {
-        guard isAvailable else { return nil }
+    /// What asking the model came to.
+    enum Answer: Equatable {
+        /// Not asked: no Apple Intelligence here.
+        case unavailable
+        /// Asked, and it couldn't answer (in the background, say, or it was busy): the rules decide,
+        /// since "no answer" must never read as "nothing to keep" (#290).
+        case failed
+        /// It answered: a guess, or nil for nothing.
+        case answered(MomentGuess?)
+    }
+
+    static func judge(_ evidence: MomentEvidence, at date: Date) async -> Answer {
+        guard isAvailable else { return .unavailable }
         let session = LanguageModelSession(instructions: instructions)
-        guard let verdict = try? await session.respond(to: prompt(evidence, at: date), generating: Verdict.self).content
-        else { return nil }
-        return guess(from: verdict, evidence: evidence)
+        do {
+            let verdict = try await session.respond(to: prompt(evidence, at: date), generating: Verdict.self).content
+            return .answered(guess(from: verdict, evidence: evidence))
+        } catch {
+            return .failed
+        }
     }
 
     /// The model's answer as a guess, keeping its name only if the evidence really has it.
