@@ -1,6 +1,6 @@
 import XCTest
 
-/// First launch: welcome, stamp your passport, see the spread, savour one thing.
+/// First launch: welcome, where you live, stamp your passport, see the spread, savour one thing.
 final class OnboardingUITests: UITestCase {
     @MainActor
     func testOnboardingStampsAPassportAndSavoursAFirstKeepsake() {
@@ -9,6 +9,8 @@ final class OnboardingUITests: UITestCase {
         XCTAssertTrue(begin.waitForExistence(timeout: 10))
         attachScreenshot(of: app, named: "onboarding-welcome")
         begin.tap()
+
+        chooseHome("Portugal", code: "PT", in: app)
 
         // Stamp Japan by search (Return stamps it), then Australia from Oceania's strip.
         let search = app.textFields["stampSearch"]
@@ -37,14 +39,7 @@ final class OnboardingUITests: UITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["passport-BR"].exists)
         attachScreenshot(of: app, named: "onboarding-stamp")
 
-        // Long-press a stamp in the passport to wash it off; Undo brings it back.
-        app.descendants(matching: .any)["passport-BR"].press(forDuration: 1.0)
-        XCTAssertTrue(labelled("World map, 2 countries inked", in: app, prefix: true).waitForExistence(timeout: 5))
-        let undo = app.buttons["washOffUndo"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 5))
-        attachScreenshot(of: app, named: "onboarding-stamp-washed-off")
-        undo.tap()
-        XCTAssertTrue(labelled("World map, 3 countries inked", in: app, prefix: true).waitForExistence(timeout: 5))
+        washOffAndUndo(in: app)
         app.buttons["onboardingContinue"].tap()
 
         // The passport spread, ready to share.
@@ -74,10 +69,40 @@ final class OnboardingUITests: UITestCase {
         let app = launch(["-resetState", "-onboarding"])
         let skip = app.buttons["onboardingSkip"]
         XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        for _ in 0 ..< 4 {
+        for _ in 0 ..< 5 {
             skip.tap()
         }
         XCTAssertTrue(app.navigationBars["Journal"].waitForExistence(timeout: 10))
+    }
+
+    /// Long-presses Brazil's stamp in the passport to wash it off, then Undo brings it back.
+    @MainActor
+    private func washOffAndUndo(in app: XCUIApplication) {
+        app.descendants(matching: .any)["passport-BR"].press(forDuration: 1.0)
+        XCTAssertTrue(labelled("World map, 2 countries inked", in: app, prefix: true).waitForExistence(timeout: 5))
+        let undo = app.buttons["washOffUndo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        attachScreenshot(of: app, named: "onboarding-stamp-washed-off")
+        undo.tap()
+        XCTAssertTrue(labelled("World map, 3 countries inked", in: app, prefix: true).waitForExistence(timeout: 5))
+    }
+
+    /// The where-you-live step (#275): the phone's region is suggested; choose another country.
+    @MainActor
+    private func chooseHome(_ name: String, code: String, in app: XCUIApplication) {
+        let home = app.buttons["onboardingHomeCountry"]
+        XCTAssertTrue(home.waitForExistence(timeout: 10))
+        attachScreenshot(of: app, named: "onboarding-home")
+        home.tap()
+        let countrySearch = app.searchFields["Country"]
+        XCTAssertTrue(countrySearch.waitForExistence(timeout: 5))
+        countrySearch.tap()
+        countrySearch.typeText(name)
+        let country = app.buttons["home-\(code)"]
+        XCTAssertTrue(country.waitForExistence(timeout: 5))
+        country.tap()
+        XCTAssertTrue(labelled("Home: \(name)", in: app, prefix: true).waitForExistence(timeout: 5))
+        app.buttons["onboardingContinue"].tap()
     }
 
     /// Taps Unroll and waits for the flat ink map the globe unrolls into.

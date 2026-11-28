@@ -29,6 +29,7 @@ struct ArtifactsApp: App {
             UserDefaults.standard.removeObject(forKey: "onboarding.completed")
             UserDefaults.standard.removeObject(forKey: "cabinet.front")
             AppLockDefaults.reset()
+            HomeStore().reset()
         }
         do {
             container = try ArtifactsStore.makeContainer(arguments.contains("-inMemoryStore") ? .inMemory : .standard)

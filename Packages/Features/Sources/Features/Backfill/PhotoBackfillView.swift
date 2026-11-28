@@ -1,4 +1,5 @@
 import DesignSystem
+import Geo
 import Model
 import Storage
 import SwiftUI
@@ -14,8 +15,17 @@ struct PhotoBackfillView: View {
     /// Visits already added or dismissed, so they aren't suggested again.
     @State private var handled = VisitDecisions().handled
 
+    /// Where you live: never suggested as a trip (#275).
+    @State private var home = HomeStore().history
+
     private var pending: [VisitCluster] {
-        Repository(context: context).pendingVisits(from: backfill.visits, handled: handled)
+        Repository(context: context).pendingVisits(from: backfill.visits, handled: handled, home: home)
+    }
+
+    /// With no home given yet, the country most of the photos are in, to ask about.
+    private var likelyHome: Country? {
+        guard home.current == nil else { return nil }
+        return HomeHistory.likelyHome(from: backfill.visits).flatMap { CountryCatalog.shared.country(code: $0) }
     }
 
     var body: some View {
@@ -42,6 +52,9 @@ struct PhotoBackfillView: View {
             case .paused:
                 progressSection(isRunning: false)
             case .finished:
+                if let likelyHome {
+                    homeQuestion(likelyHome)
+                }
                 resultsSections
             }
         }
@@ -90,6 +103,39 @@ struct PhotoBackfillView: View {
                     begin()
                 }
                 .accessibilityIdentifier("resumeScanButton")
+            }
+        }
+    }
+
+    /// "Most of your photos are in the United Kingdom: is that where you live?" Asked once a scan
+    /// has found a likely home and none has been given (#275).
+    private func homeQuestion(_ country: Country) -> some View {
+        Section {
+            Text("Most of your photos are in \(country.flag) \(country.name). Is that where you live?")
+                .typeToken(.body)
+            Text("Home is never suggested as a trip. You can change it in Settings → Where you live.")
+                .typeToken(.caption)
+                .foregroundStyle(Palette.textSecondary.color)
+            HStack {
+                Button("Yes, I live there") {
+                    var history = home
+                    history.setOnly(Home(countryCode: country.code))
+                    HomeStore().history = history
+                    home = history
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Palette.brand.color)
+                .accessibilityIdentifier("homeYes")
+                Spacer()
+                NavigationLink("Somewhere else") {
+                    HomeCountryPicker { picked in
+                        var history = home
+                        history.setOnly(Home(countryCode: picked.code))
+                        HomeStore().history = history
+                        home = history
+                    }
+                }
+                .accessibilityIdentifier("homeElsewhere")
             }
         }
     }

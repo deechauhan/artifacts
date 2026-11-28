@@ -3,11 +3,12 @@ import Storage
 import SwiftData
 import SwiftUI
 
-/// First launch, a wow in under a minute: welcome, stamp your passport, see the spread (and share
-/// it), then savour one thing you loved. Every step can be skipped.
+/// First launch, a wow in under a minute: welcome, say where you live, stamp your passport, see
+/// the spread (and share it), then savour one thing you loved. Every step can be skipped.
 public struct OnboardingFlow: View {
     enum Step: Int {
         case welcome
+        case home
         case stamp
         case passport
         case firstKeepsake
@@ -43,6 +44,8 @@ public struct OnboardingFlow: View {
         switch step {
         case .welcome:
             WelcomeStep(onBegin: advance)
+        case .home:
+            HomeStep(onContinue: advance)
         case .stamp:
             StampStep(stamped: $stamped, onContinue: advance)
         case .passport:
