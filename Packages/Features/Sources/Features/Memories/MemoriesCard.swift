@@ -15,7 +15,7 @@ struct MemoriesCard: View {
     }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: Spacing.medium) {
             if model.needsHome {
                 HomeQuestionCard { model.setHome(countryCode: $0) }
             } else {
@@ -23,18 +23,17 @@ struct MemoriesCard: View {
                 case .invite:
                     invite
                 case .denied:
-                    EmptyView()
-                case .looking:
-                    card {
-                        ProgressView("Looking through your photos…")
-                            .typeToken(.callout)
-                            .accessibilityIdentifier("memoriesLooking")
-                    }
-                case .ready:
+                    denied
+                case .allowed:
                     if let memory = model.current {
                         MemoryView(memory: memory, remaining: model.queue.count, model: model, repository: repository)
                             .id(memory.id)
                             .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
+                    }
+                    ScanProgressView(scanner: model.scanner) { model.start(repository: repository) }
+                    // Never silent: when there's nothing to deal with and nothing running, say so.
+                    if model.current == nil, !model.scanner.isRunning, model.scanner.phase != .paused {
+                        caughtUp
                     }
                 }
             }
@@ -42,8 +41,52 @@ struct MemoriesCard: View {
         .animation(.default, value: model.queue.map(\.id))
         .task(id: model.needsHome) {
             guard !model.needsHome else { return }
-            await model.lookIfDue(repository: repository)
+            await model.resumeIfNeeded(repository: repository)
         }
+    }
+
+    /// Photo access is off: say how to turn it on, rather than showing nothing.
+    private var denied: some View {
+        card {
+            Text("Memories from your photos")
+                .typeToken(.title)
+                .foregroundStyle(Palette.textPrimary.color)
+                .accessibilityAddTraits(.isHeader)
+            Text("Artifacts can't read your photos, so it can't find your trips, cafés and films. You can allow it in Settings.")
+                .typeToken(.callout)
+                .foregroundStyle(Palette.textSecondary.color)
+            #if os(iOS)
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    Button("Open Settings", systemImage: "gearshape") { UIApplication.shared.open(url) }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Palette.brand.color)
+                        .accessibilityIdentifier("memoriesOpenSettings")
+                }
+            #endif
+        }
+        .accessibilityIdentifier("memoriesDenied")
+    }
+
+    /// Everything's been dealt with: how much was looked at, and a way to look again.
+    private var caughtUp: some View {
+        card {
+            Label("From your photos: all caught up", systemImage: "checkmark.seal")
+                .typeToken(.headline)
+                .foregroundStyle(Palette.textPrimary.color)
+            Text(caughtUpLine)
+                .typeToken(.caption)
+                .foregroundStyle(Palette.textSecondary.color)
+            Button("Look again", systemImage: "arrow.clockwise") { model.start(repository: repository) }
+                .accessibilityIdentifier("memoriesLookAgain")
+        }
+        .accessibilityIdentifier("memoriesCaughtUp")
+    }
+
+    private var caughtUpLine: String {
+        let looked = model.scanner.state.processed.count
+        guard looked > 0 else { return "Nothing found yet. New photos are looked at when you open the Journal." }
+        let kept = model.scanner.state.findings.filter { $0.status == .added }.count
+        return "Looked through \(looked.formatted()) moments, \(kept) kept. New photos are looked at when you open the Journal."
     }
 
     private var invite: some View {
@@ -54,14 +97,23 @@ struct MemoriesCard: View {
                 .accessibilityAddTraits(.isHeader)
             Text(
                 """
-                Artifacts can look through your photos for trips, cafés, restaurants, flights and films, \
-                and offer them to keep. It reads them on this phone; nothing is uploaded.
+                Artifacts can look through all your photos for trips, cafés, restaurants, flights and \
+                films, and offer them to keep. It reads them on this phone; nothing is uploaded.
+                """,
+            )
+            .typeToken(.callout)
+            .foregroundStyle(Palette.textSecondary.color)
+            Text(
+                """
+                A big library takes a while, from minutes to an hour. Keep using the app: it carries \
+                on in the background, and again whenever your phone is charging. Memories appear here \
+                as they're found, newest first.
                 """,
             )
             .typeToken(.callout)
             .foregroundStyle(Palette.textSecondary.color)
             Button("Look through my photos", systemImage: "photo.on.rectangle.angled") {
-                Task { await model.lookIfDue(repository: repository, force: true) }
+                model.start(repository: repository)
             }
             .buttonStyle(.borderedProminent)
             .tint(Palette.brand.color)
@@ -216,5 +268,62 @@ enum MemoryText {
             let why = finding.verdict?.reasons.first ?? ""
             return [when, why].filter { !$0.isEmpty }.joined(separator: " · ")
         }
+    }
+}
+
+/// Where the scan has got to, with Pause and Resume (#290). Hidden once everything's been looked
+/// at and there's nothing new.
+private struct ScanProgressView: View {
+    let scanner: MemoryScanner
+    let resume: () -> Void
+
+    var body: some View {
+        switch scanner.phase {
+        case .idle, .denied, .finished:
+            EmptyView()
+        case .reading:
+            row {
+                ProgressView("Counting your photos…")
+                    .typeToken(.callout)
+            }
+        case .scanning, .paused:
+            row {
+                ProgressView(value: scanner.state.progress) {
+                    Text("Looking through your photos")
+                        .typeToken(.callout)
+                        .foregroundStyle(Palette.textPrimary.color)
+                } currentValueLabel: {
+                    Text("\(scanner.state.processed.count.formatted()) of \(scanner.state.total.formatted()) moments")
+                        .typeToken(.caption)
+                        .foregroundStyle(Palette.textSecondary.color)
+                }
+                .tint(Palette.brand.color)
+                Text(
+                    scanner.phase == .paused
+                        ? "Paused. It carries on when you resume, and while your phone is charging."
+                        : "Keep using the app. It carries on in the background while your phone is charging.",
+                )
+                .typeToken(.caption)
+                .foregroundStyle(Palette.textSecondary.color)
+                if scanner.phase == .scanning {
+                    Button("Pause", systemImage: "pause.circle") { scanner.pause() }
+                        .accessibilityIdentifier("scanPause")
+                } else {
+                    Button("Resume", systemImage: "play.circle", action: resume)
+                        .accessibilityIdentifier("scanResume")
+                }
+            }
+        }
+    }
+
+    private func row(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            content()
+        }
+        .padding(Spacing.large)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.surface.color.opacity(0.6), in: RoundedRectangle(cornerRadius: Radius.medium))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("scanProgress")
     }
 }

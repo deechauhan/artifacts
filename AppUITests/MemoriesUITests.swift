@@ -22,6 +22,8 @@ final class MemoriesUITests: UITestCase {
         // Then the photos, once allowed (or straight away if they already are).
         let start = app.buttons["memoriesStart"]
         if start.waitForExistence(timeout: 5) {
+            // It says up front that a big library takes a while, and that it carries on.
+            XCTAssertTrue(labelled("A big library takes a while", in: app, prefix: true).exists)
             attachScreenshot(of: app, named: "memories-invite")
             start.tap()
             let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.matching(
@@ -44,5 +46,78 @@ final class MemoriesUITests: UITestCase {
         app.buttons["memoryNotThis"].tap()
         XCTAssertTrue(app.staticTexts["memoryTitle"].waitForExistence(timeout: 5))
         XCTAssertNotEqual(app.staticTexts["memoryTitle"].label, first)
+
+        // Deal with the rest: the card never goes silent, it says it's all caught up.
+        for _ in 0 ..< 10 where app.buttons["memoryNotThis"].waitForExistence(timeout: 3) {
+            app.buttons["memoryNotThis"].tap()
+        }
+        XCTAssertTrue(
+            app.descendants(matching: .any)["memoriesCaughtUp"].waitForExistence(timeout: 90),
+            "Nothing said it was all caught up",
+        )
+        attachScreenshot(of: app, named: "memories-caught-up")
+    }
+
+    /// Settings → Photo memories shows how far the scan has got, and Start over forgets it (#290).
+    @MainActor
+    func testSettingsShowsTheScanAndCanStartItOver() {
+        let app = launch(["-resetState", "-memories"])
+        let elsewhere = app.buttons["homeSomewhereElse"]
+        XCTAssertTrue(elsewhere.waitForExistence(timeout: 10))
+        app.buttons["homeSuggested"].tap()
+        let start = app.buttons["memoriesStart"]
+        if start.waitForExistence(timeout: 5) {
+            start.tap()
+        }
+        XCTAssertTrue(app.staticTexts["memoryTitle"].waitForExistence(timeout: 120), "The scan found nothing")
+
+        openPhotoMemoriesSettings(app)
+        let status = app.descendants(matching: .any)["settingsScanStatus"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        attachScreenshot(of: app, named: "photo-memories-settings")
+        XCTAssertTrue(labelled("Memories waiting", in: app, prefix: true).exists)
+
+        app.buttons["settingsScanReset"].tap()
+        app.buttons.matching(identifier: "confirmScanReset").firstMatch.tap()
+        XCTAssertTrue(labelled("Not started", in: app, prefix: true).waitForExistence(timeout: 5))
+    }
+
+    /// Keeping a memory keeps its photos too (#290): the flight's boarding pass lands on the entry.
+    @MainActor
+    func testKeepingAMemoryKeepsItsPhotos() {
+        let app = launch(["-resetState", "-memories"])
+        let suggested = app.buttons["homeSuggested"]
+        XCTAssertTrue(suggested.waitForExistence(timeout: 10))
+        suggested.tap()
+        let start = app.buttons["memoriesStart"]
+        if start.waitForExistence(timeout: 5) {
+            start.tap()
+        }
+        // Wait for the flight (the boarding pass), and keep it.
+        let title = app.staticTexts["memoryTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 120))
+        for _ in 0 ..< 6 where !title.label.contains("flight") {
+            app.buttons["memoryNotThis"].tap()
+            _ = title.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(title.label.contains("flight"), "No flight memory: \(title.label)")
+        app.buttons["memoryKeep"].tap()
+
+        // It's in the Airlines drawer, and its page has the photo.
+        openCollectionsAndWait(app)
+        openDrawer(app, "Airlines")
+        let card = labelled("Boarding pass", in: app, prefix: true)
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "The kept flight isn't in Airlines")
+        // A log drawer's riffle starts on its year guide card: the first tap brings the flight to
+        // the front, the next lifts it out.
+        let page = app.navigationBars["British Airways"]
+        for _ in 0 ..< 3 where !page.exists {
+            card.tap()
+            _ = page.waitForExistence(timeout: 4)
+        }
+        XCTAssertTrue(page.exists, "The thing's page didn't open")
+        let photos = app.descendants(matching: .any)["itemPhotos"]
+        XCTAssertTrue(photos.waitForExistence(timeout: 30), "The memory's photo wasn't kept")
+        attachScreenshot(of: app, named: "memory-kept-with-photo")
     }
 }

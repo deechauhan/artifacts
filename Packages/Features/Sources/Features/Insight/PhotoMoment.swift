@@ -4,7 +4,7 @@ import Storage
 
 /// A handful of photos taken close together in time and place: a coffee, a dinner, a flight,
 /// a film (#267). Finer than a `VisitCluster`, which spans days and tens of kilometres.
-struct PhotoMoment: Identifiable, Equatable {
+struct PhotoMoment: Identifiable, Equatable, Codable {
     /// The first photo's id, stable between scans.
     let id: String
     let start: Date
@@ -13,6 +13,42 @@ struct PhotoMoment: Identifiable, Equatable {
     let centre: GeoPoint
     /// Every photo in it, oldest first.
     let photoIDs: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case id, start, end, photoIDs, latitude, longitude
+    }
+
+    init(id: String, start: Date, end: Date, centre: GeoPoint, photoIDs: [String]) {
+        self.id = id
+        self.start = start
+        self.end = end
+        self.centre = centre
+        self.photoIDs = photoIDs
+    }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            id: values.decode(String.self, forKey: .id),
+            start: values.decode(Date.self, forKey: .start),
+            end: values.decode(Date.self, forKey: .end),
+            centre: GeoPoint(
+                longitude: values.decode(Double.self, forKey: .longitude),
+                latitude: values.decode(Double.self, forKey: .latitude),
+            ),
+            photoIDs: values.decode([String].self, forKey: .photoIDs),
+        )
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(start, forKey: .start)
+        try values.encode(end, forKey: .end)
+        try values.encode(photoIDs, forKey: .photoIDs)
+        try values.encode(centre.latitude, forKey: .latitude)
+        try values.encode(centre.longitude, forKey: .longitude)
+    }
 
     /// Up to `count` photos spread through the moment, first and last included: what gets looked
     /// at. One sample is the middle photo (spreading one would divide by zero, #284).

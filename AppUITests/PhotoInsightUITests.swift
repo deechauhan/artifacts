@@ -6,9 +6,7 @@ final class PhotoInsightUITests: UITestCase {
     @MainActor
     func testTheLabsScanRunsFromSettings() {
         let app = launch(["-resetState"])
-        let settings = app.buttons["settingsButton"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 10))
-        settings.tap()
+        openPhotoMemoriesSettings(app)
         let link = app.buttons["photoInsightLink"]
         for _ in 0 ..< 4 where !link.isHittable {
             app.swipeUp()

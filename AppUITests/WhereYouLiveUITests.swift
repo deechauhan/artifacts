@@ -5,9 +5,7 @@ final class WhereYouLiveUITests: UITestCase {
     @MainActor
     func testChoosingAHomeAndMoving() {
         let app = launch(["-resetState"])
-        let settings = app.buttons["settingsButton"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 10))
-        settings.tap()
+        openPhotoMemoriesSettings(app)
         let link = app.buttons["whereYouLiveLink"]
         for _ in 0 ..< 4 where !link.isHittable {
             app.swipeUp()

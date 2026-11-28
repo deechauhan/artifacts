@@ -1,0 +1,163 @@
+import Foundation
+import Observation
+import Photos
+import Storage
+
+/// Looks through the whole photo library for memories, newest first, a moment at a time (#290).
+/// It saves its progress every few moments, so closing the app, a crash or a restart carries on
+/// where it stopped, and it never looks at a moment twice. A background task (while charging)
+/// carries on when the app isn't open. Later runs only look at photos taken since.
+@MainActor
+@Observable
+final class MemoryScanner {
+    /// The one scanner, shared by the Journal and the background task.
+    static let shared = MemoryScanner()
+
+    enum Phase: Equatable {
+        /// Not started: waiting to be allowed to look.
+        case idle
+        case denied
+        /// Counting the library's moments.
+        case reading
+        case scanning
+        /// Stopped by the user or by iOS; carries on from here.
+        case paused
+        case finished
+    }
+
+    private(set) var phase = Phase.idle
+    private(set) var state: ScanState
+    private let store: MemoryScanStore
+    /// How many moments between saves.
+    private let checkpointEvery: Int
+    private var stopRequested = false
+
+    init(store: MemoryScanStore = MemoryScanStore(), checkpointEvery: Int = 10) {
+        self.store = store
+        self.checkpointEvery = checkpointEvery
+        state = store.load()
+        if state.finishedAt != nil {
+            phase = .finished
+        } else if state.startedAt != nil {
+            phase = .paused
+        }
+    }
+
+    var isRunning: Bool {
+        phase == .reading || phase == .scanning
+    }
+
+    /// Whether more of the library is still to be looked at (so the background task is wanted).
+    var hasWork: Bool {
+        phase == .paused || phase == .scanning || phase == .reading || (phase == .idle && state.startedAt != nil)
+    }
+
+    /// Memories waiting for a decision.
+    var pending: [InsightFinding] {
+        state.pending
+    }
+
+    /// Asks the scan to stop at the next moment: it saves and goes to `.paused`.
+    func pause() {
+        stopRequested = true
+    }
+
+    /// Looks through whatever hasn't been looked at, until it's all done or `pause()`. Asks for
+    /// access first. Safe to call whenever: it does nothing while already running.
+    func run() async {
+        guard !isRunning else { return }
+        var status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        if status == .notDetermined {
+            status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        }
+        guard status == .authorized || status == .limited else {
+            phase = .denied
+            return
+        }
+        stopRequested = false
+        phase = .reading
+        if state.startedAt == nil {
+            state.startedAt = .now
+        }
+        let sightings = await PhotoInsight.sightings(since: nil)
+        // Newest first: what you did last week is the most likely to be kept.
+        let moments = MomentGrouper.moments(from: sightings).reversed()
+        state.total = moments.count
+        state.finishedAt = nil
+        phase = .scanning
+        save()
+        var analyzer = MomentAnalyzer()
+        var sinceSave = 0
+        for moment in moments where !state.processed.contains(moment.id) {
+            if stopRequested || Task.isCancelled {
+                phase = .paused
+                save()
+                return
+            }
+            await record(analyzer.analyze(moment), of: moment)
+            sinceSave += 1
+            if sinceSave >= checkpointEvery {
+                save()
+                sinceSave = 0
+            }
+        }
+        state.finishedAt = .now
+        phase = .finished
+        save()
+    }
+
+    private func record(_ analysis: MomentAnalyzer.Analysis, of moment: PhotoMoment) {
+        state.processed.insert(moment.id)
+        switch analysis.outcome {
+        case .offPhone: state.offPhone += 1
+        case .nothing: state.nothing += 1
+        case let .finding(finding): state.findings.append(finding)
+        }
+    }
+
+    /// Adds a memory as an entry on the day it happened, in the first collection of its kind, and
+    /// copies its photos onto it.
+    func keep(_ finding: InsightFinding, named name: String, repository: Repository) {
+        guard let guess = finding.verdict ?? finding.rules,
+              let collection = try? repository.collections().first(where: { $0.kind == guess.kind })
+        else { return }
+        let item = repository.upsertItem(named: name, externalRef: nil, in: collection)
+        let entry = repository.addEntry(to: item, date: finding.moment.start)
+        try? repository.save()
+        setStatus(.added, of: finding)
+        let ids = finding.moment.samples(KeptPhotos.limit)
+        Task { @MainActor in
+            await KeptPhotos.attach(ids: ids, to: entry, repository: repository)
+        }
+    }
+
+    /// Turns a memory down: it isn't offered again.
+    func dismiss(_ finding: InsightFinding) {
+        setStatus(.dismissed, of: finding)
+    }
+
+    private func setStatus(_ status: InsightFinding.Status, of finding: InsightFinding) {
+        guard let index = state.findings.firstIndex(where: { $0.id == finding.id }) else { return }
+        state.findings[index].status = status
+        save()
+    }
+
+    /// Forgets everything and starts again from the newest photo.
+    func startOver() {
+        pause()
+        store.erase()
+        state = ScanState()
+        phase = .idle
+    }
+
+    /// Delete all data: forgets the scan, however far along, without waiting for anything.
+    func forgetEverything() {
+        stopRequested = true
+        state = ScanState()
+        phase = .idle
+    }
+
+    private func save() {
+        store.save(state)
+    }
+}
