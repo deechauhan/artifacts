@@ -179,3 +179,59 @@ struct CombiningGuessesTests {
         #expect(MomentGuess.combining(model: model, rules: rules) == model)
     }
 }
+
+struct MemoriesQueueTests {
+    private let origin = Date(timeIntervalSince1970: 1_800_000_000)
+    private let point = GeoPoint(longitude: -0.1, latitude: 51.5)
+
+    private func trip(_ id: String, daysAgo: Double) -> VisitCluster {
+        let start = origin.addingTimeInterval(-daysAgo * 86400)
+        return VisitCluster(
+            id: id,
+            start: start,
+            end: start,
+            centre: point,
+            photoCount: 4,
+            sampleIDs: [],
+            countryCode: "PT",
+            countryName: "Portugal",
+        )
+    }
+
+    private func moment(_ id: String, daysAgo: Double, guess: MomentGuess?) -> InsightFinding {
+        let start = origin.addingTimeInterval(-daysAgo * 86400)
+        let moment = PhotoMoment(id: id, start: start, end: start, centre: point, photoIDs: [id])
+        return InsightFinding(moment: moment, evidence: MomentEvidence(), rules: guess, model: nil, modelAsked: false)
+    }
+
+    private let cafe = MomentGuess(kind: .cafes, name: "Prufrock Coffee", confidence: 0.85, reasons: ["Coffee"])
+
+    @Test func tripsAndMomentsComeNewestFirst() {
+        let queue = MemoriesQueue.make(
+            trips: [trip("lisbon", daysAgo: 20)],
+            moments: [moment("coffee", daysAgo: 2, guess: cafe), moment("old", daysAgo: 40, guess: cafe)],
+            handledMoments: [],
+        )
+        #expect(queue.map(\.id) == ["moment:coffee", "trip:lisbon", "moment:old"])
+    }
+
+    @Test func handledMomentsAndOnesWithNoGuessAreLeftOut() {
+        let queue = MemoriesQueue.make(
+            trips: [],
+            moments: [
+                moment("kept", daysAgo: 1, guess: cafe),
+                moment("nothing", daysAgo: 1, guess: nil),
+                moment("new", daysAgo: 3, guess: cafe),
+            ],
+            handledMoments: ["kept"],
+        )
+        #expect(queue.map(\.id) == ["moment:new"])
+    }
+
+    @Test func aMemoryIsWordedForWhatItIs() {
+        #expect(MemoryText.title(.moment(moment("c", daysAgo: 1, guess: cafe))) == "A café: Prufrock Coffee")
+        let unnamed = MomentGuess(kind: .films, name: nil, confidence: 0.7, reasons: ["A cinema ticket"])
+        #expect(MemoryText.title(.moment(moment("f", daysAgo: 1, guess: unnamed))) == "A film?")
+        #expect(MemoryText.title(.trip(trip("t", daysAgo: 5))) == "A trip to 🇵🇹 Portugal")
+    }
+}
