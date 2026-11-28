@@ -206,3 +206,30 @@ struct ChestMorphTests {
         #expect(drum.restingPosition(afterReleaseAt: velocity) == 1)
     }
 }
+
+/// The drawer grows into the height the screen gives the cabinet (#190).
+@MainActor
+struct DrawerHeightTests {
+    private let base = DrumDrawer.size.height
+
+    @Test func withNoRoomOrBeforeMeasuringItKeepsItsSize() {
+        #expect(DrawerGeometry.drawerHeight(available: 0, frontScale: 1.12) == base)
+        #expect(DrawerGeometry.drawerHeight(available: 200, frontScale: 1.12) == base)
+    }
+
+    @Test func itFillsTheRoomAfterTheFrontsScale() {
+        // 400 pt available, 40 pt margin, front drawn at 1.2×: 300 pt before the scale.
+        #expect(DrawerGeometry.drawerHeight(available: 400, frontScale: 1.2) == 300)
+    }
+
+    @Test func itStopsGrowingAtTheStretch() {
+        #expect(DrawerGeometry.drawerHeight(available: 2000, frontScale: 1) == base * DrumDrawer.maximumStretch)
+    }
+
+    @Test func theExtraGoesMostlyToTheTrayAndTheFanStaysWithinTheDrawer() {
+        #expect(DrumDrawer.frontHeight(for: base) == DrumDrawer.frontHeight)
+        #expect(DrumDrawer.frontHeight(for: base + 100) == DrumDrawer.frontHeight + 30)
+        #expect(DrumDrawer.fanScale(for: base) == 1)
+        #expect(DrumDrawer.fanScale(for: base * DrumDrawer.maximumStretch) == 1.3)
+    }
+}

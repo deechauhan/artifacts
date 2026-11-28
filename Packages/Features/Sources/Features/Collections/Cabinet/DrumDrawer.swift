@@ -14,11 +14,32 @@ struct DrumDrawer: View {
     /// Pulls out what this drawer holds from this day in earlier years; the saffron tab shows
     /// when there is something (#69).
     var onAnniversary: (() -> Void)?
+    /// How tall it's drawn (before the front drawer's scale): `size.height`, or more on a tall
+    /// screen, where the cabinet gives the drawer the room (#190).
+    var height: CGFloat = Self.size.height
 
-    /// The size every drawer is drawn at on the drum.
+    /// The size every drawer is drawn at on the drum, at the least.
     static let size = CGSize(width: 248, height: 236)
-    /// The height of the drawer front; the tray of keepsakes sits above it.
+    /// The height of the drawer front at `size.height`; the tray of keepsakes sits above it.
     static let frontHeight: CGFloat = 132
+    /// How much taller than `size` a drawer may grow.
+    static let maximumStretch: CGFloat = 1.6
+
+    /// The front for a drawer `height` tall: a third of any extra height goes to it, the rest to
+    /// the tray of keepsakes above.
+    static func frontHeight(for height: CGFloat) -> CGFloat {
+        frontHeight + max(height - size.height, 0) * 0.3
+    }
+
+    /// How much bigger the keepsakes in the tray are drawn in a drawer `height` tall, up to 1.3×
+    /// so the fan stays within the drawer's sides.
+    static func fanScale(for height: CGFloat) -> CGFloat {
+        min(1 + max(height - size.height, 0) * 0.7 / 92, 1.3)
+    }
+
+    private var frontHeight: CGFloat {
+        Self.frontHeight(for: height)
+    }
 
     private var accent: CollectionAccent {
         collection.accent
@@ -35,7 +56,8 @@ struct DrumDrawer: View {
         ZStack(alignment: .bottom) {
             DrawerFan(collection: collection, items: collection.drawerItems(), rise: rise)
                 .frame(width: Self.size.width - 24, height: 92)
-                .padding(.bottom, Self.frontHeight - 46)
+                .scaleEffect(Self.fanScale(for: height), anchor: .bottom)
+                .padding(.bottom, frontHeight - 46)
             front(summary: summary)
                 .overlay(alignment: .topTrailing) {
                     if let onAnniversary, !collection.anniversaries().isEmpty {
@@ -44,7 +66,7 @@ struct DrumDrawer: View {
                     }
                 }
         }
-        .frame(width: Self.size.width, height: Self.size.height, alignment: .bottom)
+        .frame(width: Self.size.width, height: height, alignment: .bottom)
         // The whole drawer (tray and front) answers taps, not just its painted parts.
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
@@ -63,7 +85,7 @@ struct DrumDrawer: View {
         .padding(.top, Spacing.medium)
         .padding(.bottom, Spacing.small)
         .padding(.horizontal, Spacing.medium)
-        .frame(width: Self.size.width, height: Self.frontHeight)
+        .frame(width: Self.size.width, height: frontHeight)
         .background(
             LinearGradient(
                 colors: [Palette.surface.color, Palette.background.color],
@@ -90,6 +112,8 @@ struct DrumDrawer: View {
 
 /// The blank drawer at the end of the ring: a dashed front that starts a new collection.
 struct BlankDrawer: View {
+    var height: CGFloat = DrumDrawer.size.height
+
     var body: some View {
         VStack(spacing: Spacing.small) {
             Image(systemName: "plus")
@@ -101,12 +125,12 @@ struct BlankDrawer: View {
                 .foregroundStyle(Palette.textSecondary.color)
         }
         .foregroundStyle(Palette.brand.color)
-        .frame(width: DrumDrawer.size.width, height: DrumDrawer.frontHeight)
+        .frame(width: DrumDrawer.size.width, height: DrumDrawer.frontHeight(for: height))
         .background(
             RoundedRectangle(cornerRadius: Radius.medium)
                 .strokeBorder(Palette.brand.color.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])),
         )
-        .frame(width: DrumDrawer.size.width, height: DrumDrawer.size.height, alignment: .bottom)
+        .frame(width: DrumDrawer.size.width, height: height, alignment: .bottom)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("New collection")
