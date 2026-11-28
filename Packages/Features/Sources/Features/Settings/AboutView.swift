@@ -1,7 +1,7 @@
 import DesignSystem
 import SwiftUI
 
-/// The Colophon: the ā mark on the aubergine field, where the mark comes from, the privacy seal, where
+/// The Colophon: the ā mark on the aubergine field, what Artifacts keeps, the privacy seal, where
 /// every piece of data comes from, how the app is set and the version.
 struct AboutView: View {
     var version = AppVersion.current
@@ -17,16 +17,15 @@ struct AboutView: View {
                         .typeToken(.display)
                         .foregroundStyle(Palette.onAubergine.color)
                         .accessibilityAddTraits(.isHeader)
-                    Text("āsvāda · आस्वाद")
+                    Text("Savour what you've lived")
                         .typeToken(.title)
                         .foregroundStyle(Palette.saffron.color)
-                        .accessibilityLabel("Aasvaada, written in Devanagari as आस्वाद")
                 }
                 Text(
                     """
-                    Artifacts are the things you keep from what you've lived. Each one is sealed \
-                    with the ā of āsvāda, Sanskrit for savouring: the taste of something and the \
-                    pleasure of lingering over it.
+                    Artifacts are the things you keep from what you've lived: a café, a country, \
+                    a film. Each one is sealed with the ā, the mark of savouring something and \
+                    lingering over it.
                     """,
                 )
                 .typeToken(.voice)
