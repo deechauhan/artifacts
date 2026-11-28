@@ -23,7 +23,7 @@ struct MemoriesCard: View {
                 case .invite:
                     invite
                 case .denied:
-                    EmptyView()
+                    denied
                 case .allowed:
                     if let memory = model.current {
                         MemoryView(memory: memory, remaining: model.queue.count, model: model, repository: repository)
@@ -31,6 +31,10 @@ struct MemoriesCard: View {
                             .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
                     }
                     ScanProgressView(scanner: model.scanner) { model.start(repository: repository) }
+                    // Never silent: when there's nothing to deal with and nothing running, say so.
+                    if model.current == nil, !model.scanner.isRunning, model.scanner.phase != .paused {
+                        caughtUp
+                    }
                 }
             }
         }
@@ -39,6 +43,50 @@ struct MemoriesCard: View {
             guard !model.needsHome else { return }
             await model.resumeIfNeeded(repository: repository)
         }
+    }
+
+    /// Photo access is off: say how to turn it on, rather than showing nothing.
+    private var denied: some View {
+        card {
+            Text("Memories from your photos")
+                .typeToken(.title)
+                .foregroundStyle(Palette.textPrimary.color)
+                .accessibilityAddTraits(.isHeader)
+            Text("Artifacts can't read your photos, so it can't find your trips, cafés and films. You can allow it in Settings.")
+                .typeToken(.callout)
+                .foregroundStyle(Palette.textSecondary.color)
+            #if os(iOS)
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    Button("Open Settings", systemImage: "gearshape") { UIApplication.shared.open(url) }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Palette.brand.color)
+                        .accessibilityIdentifier("memoriesOpenSettings")
+                }
+            #endif
+        }
+        .accessibilityIdentifier("memoriesDenied")
+    }
+
+    /// Everything's been dealt with: how much was looked at, and a way to look again.
+    private var caughtUp: some View {
+        card {
+            Label("From your photos: all caught up", systemImage: "checkmark.seal")
+                .typeToken(.headline)
+                .foregroundStyle(Palette.textPrimary.color)
+            Text(caughtUpLine)
+                .typeToken(.caption)
+                .foregroundStyle(Palette.textSecondary.color)
+            Button("Look again", systemImage: "arrow.clockwise") { model.start(repository: repository) }
+                .accessibilityIdentifier("memoriesLookAgain")
+        }
+        .accessibilityIdentifier("memoriesCaughtUp")
+    }
+
+    private var caughtUpLine: String {
+        let looked = model.scanner.state.processed.count
+        guard looked > 0 else { return "Nothing found yet. New photos are looked at when you open the Journal." }
+        let kept = model.scanner.state.findings.filter { $0.status == .added }.count
+        return "Looked through \(looked.formatted()) moments, \(kept) kept. New photos are looked at when you open the Journal."
     }
 
     private var invite: some View {

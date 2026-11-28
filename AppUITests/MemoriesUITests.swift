@@ -46,6 +46,16 @@ final class MemoriesUITests: UITestCase {
         app.buttons["memoryNotThis"].tap()
         XCTAssertTrue(app.staticTexts["memoryTitle"].waitForExistence(timeout: 5))
         XCTAssertNotEqual(app.staticTexts["memoryTitle"].label, first)
+
+        // Deal with the rest: the card never goes silent, it says it's all caught up.
+        for _ in 0 ..< 10 where app.buttons["memoryNotThis"].waitForExistence(timeout: 3) {
+            app.buttons["memoryNotThis"].tap()
+        }
+        XCTAssertTrue(
+            app.descendants(matching: .any)["memoriesCaughtUp"].waitForExistence(timeout: 90),
+            "Nothing said it was all caught up",
+        )
+        attachScreenshot(of: app, named: "memories-caught-up")
     }
 
     /// Settings → Photo memories shows how far the scan has got, and Start over forgets it (#290).
