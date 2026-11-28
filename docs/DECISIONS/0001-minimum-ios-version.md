@@ -36,6 +36,6 @@ reach for a personal app with no existing users.
 
 - `project.yml` sets `deploymentTarget: iOS: "26.0"`; every package declares `.iOS(.v26)`
   (and `.macOS(.v26)` so logic packages can run `swift test` on the Mac host).
-- CI uses the `macos-26` runner with the latest stable Xcode 26.
+- CI uses GitHub's `xcode-27` runner (macOS 27) with Xcode 27 (the iOS 27 SDK, which App Store Connect requires for uploads from April 2027, #265); the deployment target stays iOS 26.
 - No `#available` checks below 26 are needed. Revisit when iOS 28 ships: consider bumping to 27.
 - iPad and Mac (Catalyst or native) stay later work; the packages already compile for macOS.
