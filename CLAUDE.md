@@ -9,7 +9,7 @@ recording and ranking things you've experienced: cafés, restaurants, countries,
 films, and any custom category. Its signature view is a **map collage** of everywhere you've been.
 
 The seal mark stays the serif **ā**, from Sanskrit *āsvāda* (आस्वाद, "savouring, relish"): every
-keepsake is sealed with it. Bundle id `app.artifacts.Artifacts`; the GitHub repo is still `deechauhan/asvada`.
+keepsake is sealed with it. Bundle id `app.artifacts.Artifacts`; the GitHub repo is `deechauhan/artifacts` (renamed from `asvada`, 28 Nov 2026; the local folder stays `asvada`).
 
 Tagline candidates: "Savour what you've lived" · "Places, plates & films, savoured".
 

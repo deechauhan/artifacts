@@ -16,11 +16,11 @@ Read `CLAUDE.md` and `docs/WAYS_OF_WORKING.md` first. Everything there still app
    cause, `Closes` an issue for it), and merge as below. A test that fails in Nightly is never
    skipped or moved out of the suite to get green.
    ```bash
-   gh api "repos/deechauhan/asvada/actions/workflows/nightly.yml/runs?per_page=1" --jq '.workflow_runs[0] | "\(.conclusion) \(.html_url)"'
+   gh api "repos/deechauhan/artifacts/actions/workflows/nightly.yml/runs?per_page=1" --jq '.workflow_runs[0] | "\(.conclusion) \(.html_url)"'
    ```
    If it's green and has screenshots for issues merged since the last batch, collect them
    (see Screenshots).
-3. **Finish what's in flight.** List open PRs by `deechauhan` or Claude on `deechauhan/asvada`.
+3. **Finish what's in flight.** List open PRs by `deechauhan` or Claude on `deechauhan/artifacts`.
    For each (oldest first):
    - CI red → read the failing job log, fix the root cause on that PR's branch, push.
    - Merge conflict → merge `origin/main` into the branch (no rebase/force-push), push.
@@ -66,7 +66,7 @@ names its PR's tests added, pull those from the Nightly run's three app jobs int
 
 ```bash
 # once per Nightly app job: "App build + UI test (menus)", "(launch)" and "(features)"
-gh api repos/deechauhan/asvada/actions/jobs/<app-job-id>/logs | python3 -I scripts/screenshots-from-log.py <tmp-dir>
+gh api repos/deechauhan/artifacts/actions/jobs/<app-job-id>/logs | python3 -I scripts/screenshots-from-log.py <tmp-dir>
 ```
 
 A PR's smoke run also exports screenshots, for the few tests in the smoke set.
