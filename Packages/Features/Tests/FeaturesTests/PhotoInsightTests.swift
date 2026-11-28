@@ -210,10 +210,17 @@ struct MemoriesQueueTests {
         )
     }
 
-    private func moment(_ id: String, daysAgo: Double, guess: MomentGuess?) -> InsightFinding {
+    private func moment(
+        _ id: String,
+        daysAgo: Double,
+        guess: MomentGuess?,
+        status: InsightFinding.Status = .suggested,
+    ) -> InsightFinding {
         let start = origin.addingTimeInterval(-daysAgo * 86400)
         let moment = PhotoMoment(id: id, start: start, end: start, centre: point, photoIDs: [id])
-        return InsightFinding(moment: moment, evidence: MomentEvidence(), rules: guess, model: nil, modelAsked: false)
+        var finding = InsightFinding(moment: moment, evidence: MomentEvidence(), rules: guess, model: nil, modelAsked: false)
+        finding.status = status
+        return finding
     }
 
     private let cafe = MomentGuess(kind: .cafes, name: "Prufrock Coffee", confidence: 0.85, reasons: ["Coffee"])
@@ -222,7 +229,6 @@ struct MemoriesQueueTests {
         let queue = MemoriesQueue.make(
             trips: [trip("lisbon", daysAgo: 20)],
             moments: [moment("coffee", daysAgo: 2, guess: cafe), moment("old", daysAgo: 40, guess: cafe)],
-            handledMoments: [],
         )
         #expect(queue.map(\.id) == ["moment:coffee", "trip:lisbon", "moment:old"])
     }
@@ -231,11 +237,11 @@ struct MemoriesQueueTests {
         let queue = MemoriesQueue.make(
             trips: [],
             moments: [
-                moment("kept", daysAgo: 1, guess: cafe),
+                moment("kept", daysAgo: 1, guess: cafe, status: .added),
+                moment("turned down", daysAgo: 2, guess: cafe, status: .dismissed),
                 moment("nothing", daysAgo: 1, guess: nil),
                 moment("new", daysAgo: 3, guess: cafe),
             ],
-            handledMoments: ["kept"],
         )
         #expect(queue.map(\.id) == ["moment:new"])
     }
