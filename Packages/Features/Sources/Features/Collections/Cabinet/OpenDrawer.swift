@@ -13,6 +13,8 @@ import SwiftUI
 struct OpenDrawer: View {
     let collection: ExperienceCollection
     @Environment(\.dismiss) private var dismiss
+    /// The item whose deletion is waiting for a yes (#260).
+    @State private var deleting: Item?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isCustomising = false
@@ -92,6 +94,7 @@ struct OpenDrawer: View {
         .navigationBarTitleDisplayModeInline()
         .toolbar { toolbar }
         .claimsDrawer(collection)
+        .confirmsItemDeletion($deleting)
         .navigationDestination(item: $lifted) { item in
             ItemDetailScreen(item: item)
                 .zoomTransition(id: item.id.uuidString, in: cardZoom)
@@ -196,6 +199,7 @@ struct OpenDrawer: View {
                         morph: morph,
                         pick: pick,
                         reorder: collection.ratingMode == .ranked ? { isReordering = true } : nil,
+                        delete: { deleting = $0 },
                     )
                 }
             }
