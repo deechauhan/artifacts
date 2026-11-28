@@ -33,7 +33,7 @@ watches films, likes ranking things and looking back. Values privacy and owning 
 - Built-in collections: Cafés, Restaurants, Countries, Cities, Airlines, Films.
 - Custom collections with custom fields.
 - Rating modes: checklist, log, ranked (pairwise), stars.
-- Quick-log flow with place search (MapKit), film search (TMDB), country/airline pickers.
+- Quick-log flow with place search (MapKit), film search (Wikidata), country/airline pickers.
 - Entries with date, rating, notes, photos, companions, tags.
 - Timeline home, collection views (list/grid/ranked/progress), entry detail.
 - Map: country fill, clustered photo stacks, pins.

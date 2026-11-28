@@ -95,10 +95,11 @@ struct SearchResultsTests {
         #expect(abs(lisbon - 1_585_000) < 20000)
     }
 
-    @Test func filmsShowTheirYearAndCatalogueRowsTheirCode() throws {
-        let json = Data(#"{"id": 976893, "title": "Perfect Days", "release_date": "2023-12-21", "poster_path": null}"#.utf8)
-        let film = try JSONDecoder().decode(TMDBFilm.self, from: json)
-        #expect(SearchResults.subtitle(for: .film(film), near: nil) == "2023")
+    @Test func filmsShowWhatWikidataSaysAndCatalogueRowsTheirCode() throws {
+        let film = Film(id: "Q117663112", title: "Perfect Days", year: 2023, summary: "2023 film by Wim Wenders")
+        #expect(SearchResults.subtitle(for: .film(film), near: nil) == "2023 film by Wim Wenders")
+        let bare = Film(id: "Q1", title: "Untitled", year: 1999, summary: nil)
+        #expect(SearchResults.subtitle(for: .film(bare), near: nil) == "1999")
         let japan = try #require(CountryCatalog.shared.search("Japan").first)
         #expect(SearchResults.subtitle(for: .country(japan), near: nil) == japan.flag)
         #expect(SearchResults.location(of: .film(film)) == nil)
@@ -106,7 +107,7 @@ struct SearchResultsTests {
 
     @Test func eachSourceIsNamed() {
         #expect(SearchResults.sourceTitle(for: .mapkit) == "From Apple Maps")
-        #expect(SearchResults.sourceTitle(for: .tmdb) == "From TMDB")
+        #expect(SearchResults.sourceTitle(for: .films) == "From Wikidata")
         #expect(SearchResults.sourceTitle(for: .countryCatalog) == "From the catalogue")
         #expect(SearchResults.sourceTitle(for: .manual) == nil)
     }
@@ -120,7 +121,7 @@ struct SearchResultsTests {
             in: cafes,
             near: nil,
             search: SamplePlaceSearch(),
-            tmdb: TMDBClient(configuration: nil),
+            films: SampleFilmSearch(),
         )
         #expect(results.drawer.map(\.name) == ["Corner Coffee"])
         #expect(results.found.map(\.title) == ["Monmouth Coffee", "Prufrock Coffee", "Workshop Coffee", "Origin Coffee"])

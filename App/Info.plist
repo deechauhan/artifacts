@@ -3,8 +3,6 @@
 <!-- Merged with the generated Info.plist (GENERATE_INFOPLIST_FILE). Only custom keys live here. -->
 <plist version="1.0">
 <dict>
-	<key>TMDBAPIKey</key>
-	<string>$(TMDB_API_KEY)</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<!-- Plain background matching Palette.background (light and dark) so launch blends into the app. -->

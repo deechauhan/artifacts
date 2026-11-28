@@ -28,7 +28,7 @@ extension ItemSource {
     var displayName: String {
         switch self {
         case .mapkit: "Place search"
-        case .tmdb: "Film search"
+        case .films: "Film search"
         case .countryCatalog: "Country list"
         case .airlineCatalog: "Airline list"
         case .manual: "Type it in"

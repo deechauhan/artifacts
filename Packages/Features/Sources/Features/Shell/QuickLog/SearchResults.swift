@@ -5,7 +5,7 @@ import Sources
 import SwiftUI
 
 /// What typing in quick-log finds, in two groups: things already in the drawer, then up to
-/// `limit` from the collection's source (Apple Maps, TMDB or a bundled catalogue), numbered so
+/// `limit` from the collection's source (Apple Maps, Wikidata or a bundled catalogue), numbered so
 /// the map's pins match the list. A source result that's already in the drawer is shown once, as
 /// the drawer's own thing.
 struct SearchResults {
@@ -86,17 +86,17 @@ struct SearchResults {
         found.contains { $0.point != nil }
     }
 
-    /// "From Apple Maps", "From TMDB" or "From the catalogue".
+    /// "From Apple Maps", "From Wikidata" or "From the catalogue".
     static func sourceTitle(for source: ItemSource) -> String? {
         switch source {
         case .mapkit: "From Apple Maps"
-        case .tmdb: "From TMDB"
+        case .films: "From Wikidata"
         case .countryCatalog, .airlineCatalog: "From the catalogue"
         case .manual: nil
         }
     }
 
-    /// The address and how far away for a place, the year for a film, the code for an airline.
+    /// The address and how far away for a place, what Wikidata says of a film, the code for an airline.
     static func subtitle(for subject: GuessSubject, near point: GeoPoint?) -> String? {
         switch subject {
         case let .place(place):
@@ -106,7 +106,8 @@ struct SearchResults {
             let parts = [place.address, distance].compactMap(\.self)
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
         case let .film(film):
-            return film.year.map(String.init)
+            // "2023 film by Wim Wenders": tells a film from its remake.
+            return film.summary ?? film.year.map(String.init)
         case let .country(country):
             return country.flag
         case let .airline(airline):
@@ -162,11 +163,18 @@ enum ResultsLayout: String, CaseIterable {
 public extension EnvironmentValues {
     /// Where quick-log looks places up: Apple Maps, or fixed samples under `-samplePlaces`.
     @Entry var placeSearch: any PlaceSearching = MapKitPlaceSearch()
+    /// Where quick-log looks films up: Wikidata, or fixed samples under `-sampleFilms`.
+    @Entry var filmSearch: any FilmSearching = WikidataFilms()
 }
 
 public extension View {
     /// Searches the fixed sample places instead of Apple Maps (UI tests and screenshots).
     func searchingSamplePlaces() -> some View {
         environment(\.placeSearch, SamplePlaceSearch())
+    }
+
+    /// Searches a few fixed films instead of Wikidata (UI tests and screenshots), when `isOn`.
+    func searchingSampleFilms(_ isOn: Bool = true) -> some View {
+        environment(\.filmSearch, isOn ? SampleFilmSearch() as any FilmSearching : WikidataFilms())
     }
 }

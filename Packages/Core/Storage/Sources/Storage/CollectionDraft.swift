@@ -15,7 +15,7 @@ public struct CollectionDraft: Equatable, Sendable {
     /// Built-ins keep their kind and item source; only custom collections choose a source.
     public private(set) var kind: CollectionKind = .custom
 
-    /// Item sources a custom collection may use (catalogs and TMDB belong to built-ins).
+    /// Item sources a custom collection may use (catalogs and film search belong to built-ins).
     public static let customItemSources: [ItemSource] = [.manual, .mapkit]
 
     public init() {}

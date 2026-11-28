@@ -54,7 +54,7 @@ public final class ExperienceCollection {
 public final class Item {
     public var id: UUID = UUID()
     public var name: String = ""
-    /// Stable identity from a source: "iso:JP", "iata:BA", "tmdb:12345", "mk:<id>".
+    /// Stable identity from a source: "iso:JP", "iata:BA", "wikidata:Q117663112" (or "tmdb:12345" from before #269), "mk:<id>".
     public var externalRef: String?
     public var latitude: Double?
     public var longitude: Double?

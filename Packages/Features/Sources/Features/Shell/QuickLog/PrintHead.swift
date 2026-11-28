@@ -9,7 +9,6 @@ import Storage
 enum GuessSource: Equatable {
     case again
     case nearYou
-    case nowShowing
     case youreIn
     case typed
 
@@ -17,7 +16,6 @@ enum GuessSource: Equatable {
         switch self {
         case .again: "Again?"
         case .nearYou: "Near you"
-        case .nowShowing: "Now showing"
         case .youreIn: "You're in"
         case .typed: "Top result"
         }
@@ -28,7 +26,7 @@ enum GuessSource: Equatable {
 enum GuessSubject {
     case item(Item)
     case place(PlaceResult)
-    case film(TMDBFilm)
+    case film(Film)
     case country(Country)
     case airline(Airline)
 }
@@ -147,15 +145,6 @@ enum Guesses {
         }
     }
 
-    /// Now showing: films in cinemas, for the Films drawer (needs the TMDB key).
-    static func nowShowing(in collection: ExperienceCollection, tmdb: TMDBClient) async -> [Guess] {
-        guard collection.itemSource == .tmdb else { return [] }
-        let films = await (try? tmdb.nowShowing()) ?? []
-        return films.prefix(3).map { film in
-            Guess(id: film.externalRef, title: film.title, source: .nowShowing, subject: .film(film))
-        }
-    }
-
     /// The top result for what's been typed: the drawer's own items first, then the catalogue
     /// or search for its kind of thing.
     static func top(
@@ -163,9 +152,9 @@ enum Guesses {
         in collection: ExperienceCollection,
         near point: GeoPoint?,
         search: PlaceSearching,
-        tmdb: TMDBClient,
+        films: any FilmSearching,
     ) async -> Guess? {
-        await results(for: query, in: collection, near: point, search: search, tmdb: tmdb).top
+        await results(for: query, in: collection, near: point, search: search, films: films).top
     }
 
     /// Everything typing finds: the drawer's matches, then the source's results, numbered.
@@ -174,14 +163,14 @@ enum Guesses {
         in collection: ExperienceCollection,
         near point: GeoPoint?,
         search: PlaceSearching,
-        tmdb: TMDBClient,
+        films: any FilmSearching,
     ) async -> SearchResults {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .empty }
         let items = collection.items ?? []
         return await SearchResults.make(
             matches: Array(QuickLogFlow.matches(items, query: trimmed).prefix(6)),
-            online: found(for: trimmed, in: collection, near: point, search: search, tmdb: tmdb),
+            online: found(for: trimmed, in: collection, near: point, search: search, films: films),
             in: items,
             near: point,
         )
@@ -193,7 +182,7 @@ enum Guesses {
         in collection: ExperienceCollection,
         near point: GeoPoint?,
         search: PlaceSearching,
-        tmdb: TMDBClient,
+        films: any FilmSearching,
     ) async -> [Guess] {
         switch collection.itemSource {
         case .countryCatalog:
@@ -204,8 +193,8 @@ enum Guesses {
             return AirlineCatalog.shared.search(query).map {
                 Guess(id: "iata:\($0.iata)", title: $0.name, source: .typed, subject: .airline($0))
             }
-        case .tmdb:
-            return await ((try? tmdb.searchFilms(query)) ?? []).map {
+        case .films:
+            return await ((try? films.search(query)) ?? []).map {
                 Guess(id: $0.externalRef, title: $0.title, source: .typed, subject: .film($0))
             }
         case .mapkit:

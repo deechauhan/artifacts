@@ -33,7 +33,9 @@ public enum ViewMode: String, Codable, CaseIterable, Sendable {
 /// Where a collection's items come from.
 public enum ItemSource: String, Codable, CaseIterable, Sendable {
     case mapkit
-    case tmdb
+    /// Film search (Wikidata since #269). Stored as "tmdb", its first source, so collections saved
+    /// before the switch need no migration.
+    case films = "tmdb"
     case countryCatalog
     case airlineCatalog
     case manual

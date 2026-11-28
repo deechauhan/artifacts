@@ -64,11 +64,11 @@ final class LaunchTests: UITestCase {
         XCTAssertTrue(app.staticTexts["appVersion"].label.hasPrefix("Version "))
         attachScreenshot(of: app, named: "about")
         // Every source is credited as its licence or terms ask, with what it sends.
-        for source in ["apple-maps", "tmdb", "natural-earth", "openflights", "icloud"] {
+        for source in ["apple-maps", "wikidata", "natural-earth", "openflights", "icloud"] {
             XCTAssertTrue(app.descendants(matching: .any)["dataSource-\(source)"].exists, "\(source) isn't credited")
         }
-        let tmdb = app.descendants(matching: .any)["dataSource-tmdb"]
-        XCTAssertTrue(tmdb.label.contains("not endorsed or certified by TMDB"), tmdb.label)
+        let wikidata = app.descendants(matching: .any)["dataSource-wikidata"]
+        XCTAssertTrue(wikidata.label.contains("CC0"), wikidata.label)
         let openFlights = app.descendants(matching: .any)["dataSource-openflights"]
         XCTAssertTrue(openFlights.label.contains("ODbL"), openFlights.label)
         // The rows sit below the fold: scroll the page, not an off-screen row.

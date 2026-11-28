@@ -9,7 +9,7 @@ import SwiftUI
 
 /// "What was it?": the print head prints its best guess onto the blank (tear it off for the next,
 /// or "That's it"); typing prints the top result instead. Below, things already in the drawer
-/// match as you go, then up to eight numbered results from Apple Maps, TMDB or the catalogue
+/// match as you go, then up to eight numbered results from Apple Maps, Wikidata or the catalogue
 /// (places as a list or on a map), and anything new is added by hand.
 struct PickStep: View {
     let collection: ExperienceCollection
@@ -33,7 +33,7 @@ struct PickStep: View {
     @AppStorage private var layout: ResultsLayout
     /// Where the map opens with nothing found yet: where you are, or the last thing pinned.
     @State private var mapStart: GeoPoint?
-    private let tmdb = TMDBClient(configuration: TMDBConfiguration.fromBundle())
+    @Environment(\.filmSearch) private var films
 
     init(collection: ExperienceCollection, onPick: @escaping (Item) -> Void) {
         self.collection = collection
@@ -187,7 +187,7 @@ struct PickStep: View {
             typed = Guess(id: "item:\(item.id)", title: item.name, source: .typed, subject: .item(item))
         }
         let point = await whereYouAre.current()
-        let found = await Guesses.results(for: trimmed, in: collection, near: point, search: search, tmdb: tmdb)
+        let found = await Guesses.results(for: trimmed, in: collection, near: point, search: search, films: films)
         guard !Task.isCancelled else { return }
         results = found
         searchedFor = trimmed
@@ -283,7 +283,7 @@ struct PickStep: View {
             in: collection,
             near: centre,
             search: search,
-            tmdb: tmdb,
+            films: films,
         )
         guard asked == trimmed else { return }
         results = found
@@ -292,12 +292,11 @@ struct PickStep: View {
     }
 
     /// Prints what's known at once (the drawer's recent things), opens the keyboard only if
-    /// there's nothing to guess, then adds guesses from where you are and the network.
+    /// there's nothing to guess, then adds guesses from where you are.
     private func gatherGuesses() async {
         head = PrintHead(guesses: Guesses.again(in: collection))
         focused = head.current == nil
         await gatherLocalGuesses()
-        await head.append(Guesses.nowShowing(in: collection, tmdb: tmdb))
     }
 
     private func gatherLocalGuesses() async {

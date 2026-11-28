@@ -10,7 +10,7 @@ final class PrivacyUITests: UITestCase {
         XCTAssertTrue(link.waitForExistence(timeout: 10), "No privacy page in Settings")
         link.tap()
         XCTAssertTrue(app.navigationBars["Privacy"].waitForExistence(timeout: 5))
-        for source in ["tmdb", "apple-maps", "natural-earth"] {
+        for source in ["wikidata", "apple-maps", "natural-earth"] {
             XCTAssertTrue(
                 app.descendants(matching: .any)["privacy-\(source)"].waitForExistence(timeout: 5),
                 "\(source) isn't on the privacy page",

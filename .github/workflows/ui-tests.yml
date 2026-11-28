@@ -71,16 +71,6 @@ jobs:
             sleep 20
           done
           exit 1
-      - name: Write secrets
-        env:
-          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-        run: |
-          # Optional: builds still work without it (film search reports "no key").
-          if [ -n "$TMDB_API_KEY" ]; then
-            printf 'TMDB_API_KEY = %s\n' "$TMDB_API_KEY" > Config/Secrets.xcconfig
-          else
-            echo "::notice::TMDB_API_KEY secret not set; building without a TMDB key"
-          fi
       - name: Generate project
         run: xcodegen generate
       # Build products from the last run on this branch (or main): with file times restored,

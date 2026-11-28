@@ -66,7 +66,7 @@ public enum BuiltInCollections {
             icon: "film.fill",
             ratingMode: .log,
             defaultView: .grid,
-            itemSource: .tmdb,
+            itemSource: .films,
         ),
     ]
 

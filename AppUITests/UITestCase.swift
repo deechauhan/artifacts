@@ -157,10 +157,10 @@ class UITestCase: XCTestCase {
     @MainActor
     func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        // UI tests never touch the on-disk store, and skip first-launch onboarding unless a test
-        // is about it (`-onboarding`).
+        // UI tests never touch the on-disk store or the network for films (`-sampleFilms`), and
+        // skip first-launch onboarding unless a test is about it (`-onboarding`).
         let onboarding = arguments.contains("-onboarding") ? [] : ["-skipOnboarding"]
-        app.launchArguments = arguments + ["-inMemoryStore", "-disableTips"] + onboarding
+        app.launchArguments = arguments + ["-inMemoryStore", "-disableTips", "-sampleFilms"] + onboarding
         app.launch()
         return app
     }

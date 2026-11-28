@@ -8,8 +8,6 @@ every merge to `main` (a patch bump) and when a milestone closes (see `release.y
 - **Build number:** the workflow's run number, which only goes up.
 - **Signing:** Xcode's cloud-managed signing, authorised by an App Store Connect API key. No
   certificate or provisioning profile is kept in the repo or in secrets.
-- **Film search:** TestFlight builds include the TMDB key (they're private). The public `.ipa` on
-  the GitHub release still doesn't.
 - **Testers:** builds are marked internal-only, for you and anyone on your App Store Connect team.
 
 Until the secrets below are set, the job skips with a notice and the rest of the release goes
@@ -38,7 +36,6 @@ ahead as before.
    | `APP_STORE_CONNECT_ISSUER_ID` | the Issuer ID |
    | `APP_STORE_CONNECT_API_KEY` | the whole contents of the `.p8` file, including the BEGIN/END lines |
    | `APPLE_TEAM_ID` | the Team ID |
-   | `TMDB_API_KEY` | already set for CI; reused |
 
    Or from a terminal: `gh secret set APP_STORE_CONNECT_API_KEY < AuthKey_XXXXXXXXXX.p8`.
 6. **First build.** Actions → Release → Run workflow, with a version higher than the latest tag.
