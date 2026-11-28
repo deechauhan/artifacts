@@ -40,6 +40,7 @@ final class DataEraser {
             // Where you live goes too, and with it, which photo visits were dealt with (#275).
             HomeStore().reset()
             VisitDecisions().reset()
+            MemoriesModel.reset()
             let summary = RestoreText.summary(deleted)
             return Outcome(message: summary.isEmpty ? "There was nothing to delete." : "Deleted \(summary).", succeeded: true)
         } catch {

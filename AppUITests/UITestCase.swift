@@ -160,7 +160,9 @@ class UITestCase: XCTestCase {
         // UI tests never touch the on-disk store or the network for films (`-sampleFilms`), and
         // skip first-launch onboarding unless a test is about it (`-onboarding`).
         let onboarding = arguments.contains("-onboarding") ? [] : ["-skipOnboarding"]
-        app.launchArguments = arguments + ["-inMemoryStore", "-disableTips", "-sampleFilms"] + onboarding
+        // The Journal's memories card (#279) only for tests about it: it asks where you live.
+        let memories = arguments.contains("-memories") ? [] : ["-skipMemories"]
+        app.launchArguments = arguments + ["-inMemoryStore", "-disableTips", "-sampleFilms"] + onboarding + memories
         app.launch()
         return app
     }

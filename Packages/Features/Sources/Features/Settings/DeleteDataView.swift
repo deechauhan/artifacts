@@ -100,6 +100,7 @@ struct DeleteDataView: View {
             frontID = ""
             HomeStore().reset()
             VisitDecisions().reset()
+            MemoriesModel.reset()
             let summary = RestoreText.summary(deleted)
             stage = .deleted(summary.isEmpty ? "There was nothing to delete." : "Deleted \(summary).")
         } catch {
