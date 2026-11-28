@@ -51,6 +51,7 @@ struct ItemDetailScreen: View {
             Color.clear
         } else {
             page
+                .claimsDrawer(collection)
                 .toolbar { menu }
         }
     }

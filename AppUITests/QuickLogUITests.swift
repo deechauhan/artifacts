@@ -2,6 +2,27 @@ import XCTest
 
 /// Quick-log end to end: draw a blank, say what it was, savour it its collection's way, seal.
 final class QuickLogUITests: UITestCase {
+    /// Inside a drawer the pill already knows what you're savouring (#259); on the cabinet it asks.
+    @MainActor
+    func testThePillInsideADrawerDrawsThatDrawersBlank() {
+        let app = launch(["-resetState"])
+        openCollectionsAndWait(app)
+        let pill = app.buttons["quickLogButton"]
+
+        pill.tap()
+        XCTAssertTrue(app.navigationBars["What did you savour?"].waitForExistence(timeout: 10))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["What did you savour?"].waitForNonExistence(timeout: 10))
+
+        openDrawer(app, "Restaurants")
+        pill.tap()
+        XCTAssertTrue(
+            app.navigationBars["Savour a restaurant"].waitForExistence(timeout: 10),
+            "The pill in the Restaurants drawer should draw a restaurant's blank",
+        )
+        attachScreenshot(of: app, named: "pill-in-drawer")
+    }
+
     @MainActor
     func testRankedCafesDuelThenRepeatVisitsSkipIt() {
         let app = launch(["-resetState"])

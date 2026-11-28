@@ -93,6 +93,7 @@ struct OpenDrawer: View {
         .navigationTitle(collection.name)
         .navigationBarTitleDisplayModeInline()
         .toolbar { toolbar }
+        .claimsDrawer(collection)
         .confirmsItemDeletion($deleting)
         .navigationDestination(item: $lifted) { item in
             ItemDetailScreen(item: item)

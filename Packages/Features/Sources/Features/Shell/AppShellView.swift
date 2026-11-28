@@ -34,6 +34,7 @@ public struct AppShellView: View {
     @State private var editingEntry: EditingEntry?
     @State private var hand = HandState()
     @State private var pillFrame = PillFrame()
+    @State private var currentDrawer = CurrentDrawer()
     /// "Savoured in 6.4 s · it's in your Cafés drawer", for a few seconds after sealing.
     @State private var toast: String?
 
@@ -55,7 +56,7 @@ public struct AppShellView: View {
                 collections: collections,
                 frame: pillFrame,
                 hand: $hand,
-                onTap: { openQuickLog(drawing: nil) },
+                onTap: { openQuickLog(drawing: drawerInFront) },
                 onDraw: { openQuickLog(drawing: $0) },
             )
         }
@@ -87,6 +88,13 @@ public struct AppShellView: View {
         .sheet(item: $editingEntry) { entry in
             EntryDetailsSheet(entryID: entry.id)
         }
+        .environment(currentDrawer)
+    }
+
+    /// The drawer you're in on the Collections tab: a tap on the pill draws its blank (#259).
+    private var drawerInFront: ExperienceCollection? {
+        guard selection.wrappedValue == .collections, let id = currentDrawer.collectionID else { return nil }
+        return collections.first { $0.id == id }
     }
 
     /// The savour pill — shown above the tab bar on every tab.
@@ -94,7 +102,8 @@ public struct AppShellView: View {
         SavourPill(
             collections: collections,
             frame: pillFrame,
-            onTap: { openQuickLog(drawing: nil) },
+            tapDraws: drawerInFront,
+            onTap: { openQuickLog(drawing: drawerInFront) },
             onDraw: { openQuickLog(drawing: $0) },
         )
     }
@@ -204,6 +213,7 @@ private struct SavouredToast: View {
     let text: String
     /// Opens the new entry's details.
     let addDetails: () -> Void
+    @ScaledMetric(relativeTo: .callout) private var badge: CGFloat = 22
 
     var body: some View {
         Button(action: addDetails) {
@@ -219,9 +229,9 @@ private struct SavouredToast: View {
     private var content: some View {
         HStack(spacing: Spacing.small) {
             Text("ā")
-                .font(.system(size: 13, weight: .heavy, design: .serif))
+                .font(.system(.footnote, design: .serif, weight: .heavy))
                 .foregroundStyle(Palette.onBrand.color)
-                .frame(width: 22, height: 22)
+                .frame(width: badge, height: badge)
                 .background(Palette.brand.color, in: Circle())
             Text(text)
                 .typeToken(.callout)
