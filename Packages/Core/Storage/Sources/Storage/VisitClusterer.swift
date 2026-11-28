@@ -123,7 +123,8 @@ public enum VisitClusterer {
     }
 
     /// The great-circle distance between two points, in kilometres.
-    static func kilometres(from lhs: GeoPoint, to rhs: GeoPoint) -> Double {
+    /// The great-circle distance between two points, in kilometres.
+    public static func kilometres(from lhs: GeoPoint, to rhs: GeoPoint) -> Double {
         let radius = 6371.0
         let lat1 = lhs.latitude * .pi / 180
         let lat2 = rhs.latitude * .pi / 180

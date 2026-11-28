@@ -37,6 +37,12 @@ struct SettingsScreen: View {
                         Label("Find places in my photos", systemImage: "photo.on.rectangle.angled")
                     }
                     .accessibilityIdentifier("photoPlacesLink")
+                    NavigationLink {
+                        PhotoInsightView()
+                    } label: {
+                        Label("Find keepsakes in my photos (Labs)", systemImage: "sparkle.magnifyingglass")
+                    }
+                    .accessibilityIdentifier("photoInsightLink")
                 }
                 Section {
                     OnThisDayReminderToggle()
