@@ -36,6 +36,8 @@ struct SavourPill: View {
     /// The visible collections, in cabinet order (the hand holds the first eight).
     let collections: [ExperienceCollection]
     let frame: PillFrame
+    /// The drawer a tap draws straight away, when you're in one.
+    var tapDraws: ExperienceCollection?
     let onTap: () -> Void
     let onDraw: (ExperienceCollection) -> Void
 
@@ -78,7 +80,10 @@ struct SavourPill: View {
         .popoverTip(tip)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Savour something")
-        .accessibilityHint("Opens quick log. Actions draw a keepsake directly.")
+        .accessibilityHint(
+            tapDraws.map { "\($0.savourPhrase). Actions draw another keepsake." }
+                ?? "Opens quick log. Actions draw a keepsake directly.",
+        )
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, onTap)
         .accessibilityActions {
