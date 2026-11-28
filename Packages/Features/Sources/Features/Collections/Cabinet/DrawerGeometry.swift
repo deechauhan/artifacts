@@ -65,6 +65,16 @@ struct DrawerGeometry: Equatable {
         return min(max(width * 0.78 / drawerWidth, 1), 1.45)
     }
 
+    /// How tall to draw each drawer (before `frontScale`) given `available` points of height for
+    /// the drum (#190): as tall as fits, keeping 40 pt for the drum's own margin, never shorter
+    /// than `DrumDrawer.size` and at most `DrumDrawer.maximumStretch` times it.
+    static func drawerHeight(available: Double, frontScale: Double) -> CGFloat {
+        let base = DrumDrawer.size.height
+        guard available > 0, frontScale > 0 else { return base }
+        let fits = (available - 40) / frontScale
+        return min(max(CGFloat(fits), base), base * DrumDrawer.maximumStretch)
+    }
+
     /// The extra scale for a drawer `offset` drawers from the front: all of `frontScale` at the
     /// front, fading to none a whole drawer away, so a roll hands the size from one to the next.
     static func focusScale(offset: Double, frontScale: Double) -> Double {

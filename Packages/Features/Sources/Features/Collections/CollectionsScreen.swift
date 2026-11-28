@@ -164,9 +164,13 @@ struct CollectionsScreen: View {
 
     // MARK: - The turning cabinet
 
+    /// The height of the savour pill floating above the tab bar.
+    private static let pillClearance: CGFloat = 56
+
     private var cabinet: some View {
         VStack(spacing: Spacing.medium) {
-            Spacer(minLength: 0)
+            // The cabinet takes all the height the hint and Lucky dip leave: the drawer in front
+            // grows into it (#190).
             TurningCabinet(
                 collections: visible,
                 frontID: $frontID,
@@ -189,10 +193,11 @@ struct CollectionsScreen: View {
                 .tint(Palette.brand.color)
                 .accessibilityIdentifier("luckyDipButton")
             }
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, Spacing.large)
-        .padding(.bottom, Spacing.xl)
+        // The savour pill floats above the tab bar, outside the safe area: keep Lucky dip clear
+        // of it now that the cabinet takes all the height (#190).
+        .padding(.bottom, Spacing.xl + Self.pillClearance)
         .transition(.opacity)
     }
 

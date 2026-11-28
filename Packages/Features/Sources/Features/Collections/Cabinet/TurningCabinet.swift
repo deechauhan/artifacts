@@ -39,6 +39,8 @@ struct TurningCabinet: View {
     @State private var clunks = 0
     /// How wide the cabinet is, for sizing the drawer in focus.
     @State private var width = 0.0
+    /// The height the cabinet is given for its drum (#190).
+    @State private var available = 0.0
     /// The last keepsake the lucky dip handed out, so it never comes up twice in a row.
     @State private var lastDip: UUID?
     @State private var isSpinning = false
@@ -73,6 +75,9 @@ struct TurningCabinet: View {
     var body: some View {
         VStack(spacing: Spacing.large) {
             drumView
+                // Takes the height the screen gives it, and measures it for `drawerHeight`.
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .onGeometryChange(for: Double.self, of: { Double($0.size.height) }, action: { available = $0 })
             KnobRail(names: faces.map(name), front: drum.frontIndex) { index in
                 turn(to: index)
             }
@@ -83,12 +88,6 @@ struct TurningCabinet: View {
     }
 
     // MARK: - The drum
-
-    /// How much bigger the drawer in focus is drawn (#190). Under Reduce Motion the flat row
-    /// keeps every drawer the same size.
-    private var frontScale: Double {
-        reduceMotion ? 1 : DrawerGeometry.frontScale(forWidth: width, drawerWidth: DrumDrawer.size.width)
-    }
 
     private var drumView: some View {
         ZStack {
@@ -104,7 +103,7 @@ struct TurningCabinet: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: DrumDrawer.size.height * CGFloat(frontScale) + 40)
+        .frame(height: drawerHeight * CGFloat(frontScale) + 40)
         .onGeometryChange(for: Double.self, of: { Double($0.size.width) }, action: { width = $0 })
         .contentShape(Rectangle())
         .gesture(dragGesture)
@@ -132,6 +131,7 @@ struct TurningCabinet: View {
                 isAjar: ajar == index,
                 pull: isFront ? pull : 0,
                 onAnniversary: { actions.onThisDay(collection) },
+                height: drawerHeight,
             )
             .zoomSource(id: collection.id, in: namespace)
             .offset(y: isFront ? pull * 0.5 : 0)
@@ -146,7 +146,7 @@ struct TurningCabinet: View {
                 Button("Put away", systemImage: "archivebox") { actions.hide(collection) }
             }
         case .blank:
-            BlankDrawer()
+            BlankDrawer(height: drawerHeight)
                 .onTapGesture { tap(index) }
         }
     }
@@ -377,6 +377,21 @@ struct TurningCabinet: View {
 }
 
 // MARK: - Ending a drag
+
+extension TurningCabinet {
+    /// How much bigger the drawer in focus is drawn (#190). Under Reduce Motion the flat row
+    /// keeps every drawer the same size.
+    private var frontScale: Double {
+        reduceMotion ? 1 : DrawerGeometry.frontScale(forWidth: width, drawerWidth: DrumDrawer.size.width)
+    }
+
+    /// How tall each drawer is drawn (before the front's scale): it grows into the height the
+    /// screen gives the cabinet, so the drawer in front fills the space, not a band of nothing
+    /// above and below it (#190).
+    private var drawerHeight: CGFloat {
+        DrawerGeometry.drawerHeight(available: available, frontScale: frontScale)
+    }
+}
 
 extension TurningCabinet {
     private func endDrag() {
