@@ -89,7 +89,7 @@ jobs:
     # sign it with the installer's own Apple ID, so no certificates live in this repo.
     needs: release
     if: needs.release.outputs.created == 'true'
-    runs-on: macos-26
+    runs-on: xcode-27  # macOS 27 with Xcode 27 (#265)
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -142,7 +142,7 @@ jobs:
     # or profile is kept here. One-time setup: docs/TESTFLIGHT.md.
     needs: release
     if: needs.release.outputs.created == 'true'
-    runs-on: macos-26
+    runs-on: xcode-27  # macOS 27 with Xcode 27 (#265)
     timeout-minutes: 40
     env:
       ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
