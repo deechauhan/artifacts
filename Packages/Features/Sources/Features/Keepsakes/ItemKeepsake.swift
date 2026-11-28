@@ -75,7 +75,21 @@ struct ItemKeepsake: View {
         Relish.word(for: shown?.rating)
     }
 
+    /// Deleted (Delete all data, say) while still on screen for a frame: reading it would crash.
+    private var isGone: Bool {
+        item.isDeleted || collection.isDeleted || item.modelContext == nil || collection.modelContext == nil
+    }
+
     var body: some View {
+        if isGone {
+            Color.clear
+        } else {
+            keepsake
+        }
+    }
+
+    @ViewBuilder
+    private var keepsake: some View {
         switch collection.kind.keepsakeStyle {
         case .receipt:
             Receipt(name: item.name, date: date, visits: item.encounterCount, rank: rank, ink: ink)
