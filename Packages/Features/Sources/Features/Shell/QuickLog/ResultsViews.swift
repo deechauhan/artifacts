@@ -6,8 +6,7 @@ import Model
 import Sources
 import SwiftUI
 
-/// One numbered search result: number, name, then address and distance, year or code. Films show
-/// a small poster.
+/// One numbered search result: number, name, then address and distance, year or code.
 struct FoundRow: View {
     let found: SearchResults.Found
     let onPick: () -> Void
@@ -16,9 +15,6 @@ struct FoundRow: View {
         Button(action: onPick) {
             HStack(spacing: Spacing.medium) {
                 NumberBadge(number: found.number)
-                if case let .film(film) = found.guess.subject {
-                    Poster(path: film.posterPath)
-                }
                 VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text(found.title)
                         .typeToken(.body)
@@ -59,27 +55,5 @@ struct NumberBadge: View {
             .overlay(Circle().strokeBorder(Palette.onBrand.color, lineWidth: isSelected ? 2 : 0))
             .scaleEffect(isSelected ? 1.25 : 1)
             .accessibilityHidden(true)
-    }
-}
-
-/// A film's poster at row size, or a plain card while it loads or when there isn't one.
-private struct Poster: View {
-    let path: String?
-
-    var body: some View {
-        Group {
-            if let path {
-                AsyncImage(url: TMDBClient.posterURL(path, size: "w92")) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Palette.surfaceRaised.color
-                }
-            } else {
-                Palette.surfaceRaised.color
-            }
-        }
-        .frame(width: 32, height: 48)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.small))
-        .accessibilityHidden(true)
     }
 }

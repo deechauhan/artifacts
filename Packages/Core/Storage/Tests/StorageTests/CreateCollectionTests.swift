@@ -57,7 +57,7 @@ struct CreateCollectionTests {
 
     @Test func catalogSourcesAreNotAllowedForCustomCollections() {
         var tmdb = draft("Series")
-        tmdb.itemSource = .tmdb
+        tmdb.itemSource = .films
         #expect(!tmdb.isValid)
     }
 }

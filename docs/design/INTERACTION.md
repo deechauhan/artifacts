@@ -261,7 +261,7 @@ Four rules hold everywhere. Every gesture is interruptible mid-flight. Every ges
 6. **The print head.** The drawn blank immediately *prints* its best guess, 20 ms per character with a faint typewriter tick. "1 of 3" shows where the guess came from:
    - **Near you:** MapKit POIs within about 50 m, when location is allowed.
    - **Again?:** the last few items in this drawer.
-   - **Now showing:** TMDB, for films.
+   - **Now showing:** dropped with TMDB (#269); Wikidata has no cinema listings.
    - **You're in:** for countries, from the offline lookup (#29).
    - Photo-based guesses arrive with E11 (M4).
 7. **Tear** the printed blank sideways (90 pt or 650 pt/s). It tears off along its edge with six rigid ticks (`tear`) and the next guess prints. Swipe the other way to bring a guess back. Or **type**: results print onto the blank as you go. The keyboard only opens automatically when there is nothing to guess.

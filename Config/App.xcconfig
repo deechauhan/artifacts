@@ -1,4 +1,4 @@
-// Shared build settings for the app target. Secrets come from the optional, gitignored
-// Secrets.xcconfig (see Secrets.example.xcconfig); CI writes it from a GitHub Actions secret.
-TMDB_API_KEY =
+// Shared build settings for the app target. Secrets, should any be needed again, come from the
+// optional, gitignored Secrets.xcconfig (see Secrets.example.xcconfig). None are needed today:
+// film search uses Wikidata, which needs no key (#269).
 #include? "Secrets.xcconfig"

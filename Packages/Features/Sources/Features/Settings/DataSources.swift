@@ -20,9 +20,6 @@ struct DataSource: Identifiable, Equatable {
 
     static let nothingSent = "Nothing. It's bundled in the app."
 
-    /// TMDB's terms ask for exactly this line wherever their data is credited.
-    static let tmdbNotice = "This product uses the TMDB API but is not endorsed or certified by TMDB."
-
     static let all: [DataSource] = [
         DataSource(
             id: "apple-maps",
@@ -36,12 +33,12 @@ struct DataSource: Identifiable, Equatable {
             link: URL(string: "https://www.apple.com/legal/internet-services/maps/")!,
         ),
         DataSource(
-            id: "tmdb",
-            name: "TMDB (The Movie Database)",
-            provides: "Film search, posters and what's showing now.",
-            sends: "The film title you type, and your country to find what's showing near you.",
-            licence: tmdbNotice,
-            link: URL(string: "https://www.themoviedb.org")!,
+            id: "wikidata",
+            name: "Wikidata",
+            provides: "Film search: titles, years and who made them.",
+            sends: "The film title you type.",
+            licence: "Public domain (CC0), from the Wikimedia Foundation's free knowledge base.",
+            link: URL(string: "https://www.wikidata.org")!,
         ),
         DataSource(
             id: "natural-earth",

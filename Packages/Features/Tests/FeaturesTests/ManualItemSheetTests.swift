@@ -9,7 +9,7 @@ struct ManualItemSheetTests {
     @Test(arguments: [
         (ItemSource.mapkit, true),
         (ItemSource.manual, true),
-        (ItemSource.tmdb, false),
+        (ItemSource.films, false),
         (ItemSource.airlineCatalog, false),
         (ItemSource.countryCatalog, false),
     ])

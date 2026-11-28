@@ -81,16 +81,31 @@ struct PrintHeadTests {
         #expect(Guesses.youreIn(at: lisbon, in: cafes).isEmpty)
     }
 
+    @Test func typingInFilmsSearchesFilmsWithWhatWikidataSays() async throws {
+        let films = ExperienceCollection(name: "Films", kind: .films, itemSource: .films)
+        let found = await Guesses.results(
+            for: "perfect",
+            in: films,
+            near: nil,
+            search: MapKitPlaceSearch(),
+            films: SampleFilmSearch(),
+        )
+        let top = try #require(found.top)
+        #expect(top.title == "Perfect Days")
+        #expect(top.id == "wikidata:Q117663112")
+        #expect(found.found.first?.subtitle == "2023 film by Wim Wenders")
+    }
+
     @Test func typingPrintsTheCataloguesTopResult() async {
         let countries = ExperienceCollection(name: "Countries", kind: .countries, itemSource: .countryCatalog)
         let airlines = ExperienceCollection(name: "Airlines", kind: .airlines, itemSource: .airlineCatalog)
-        let tmdb = TMDBClient(configuration: nil)
-        let country = await Guesses.top(for: "japa", in: countries, near: nil, search: MapKitPlaceSearch(), tmdb: tmdb)
+        let films = SampleFilmSearch()
+        let country = await Guesses.top(for: "japa", in: countries, near: nil, search: MapKitPlaceSearch(), films: films)
         #expect(country?.title == "Japan")
         #expect(country?.source == .typed)
-        let airline = await Guesses.top(for: "British", in: airlines, near: nil, search: MapKitPlaceSearch(), tmdb: tmdb)
+        let airline = await Guesses.top(for: "British", in: airlines, near: nil, search: MapKitPlaceSearch(), films: films)
         #expect(airline?.title.contains("British") == true)
-        #expect(await Guesses.top(for: "  ", in: countries, near: nil, search: MapKitPlaceSearch(), tmdb: tmdb) == nil)
+        #expect(await Guesses.top(for: "  ", in: countries, near: nil, search: MapKitPlaceSearch(), films: films) == nil)
     }
 
     @Test func acceptingAGuessAddsItToTheDrawerOnce() throws {

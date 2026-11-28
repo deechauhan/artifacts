@@ -29,11 +29,10 @@ Pre-development. Planning happens on the **Artifacts** GitHub Project board; see
 
 ## Getting started
 
-Requirements: macOS with Xcode 26+, [XcodeGen](https://github.com/yonaskolb/XcodeGen), and a free TMDB API key for film search (later).
+Requirements: macOS with Xcode 27+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen). No API keys: film search uses Wikidata.
 
 ```bash
 brew install xcodegen
-cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig   # then paste your TMDB key (gitignored)
 xcodegen generate        # creates Artifacts.xcodeproj from project.yml (not committed)
 open Artifacts.xcodeproj
 ```
@@ -71,7 +70,7 @@ Progress screenshots live in [`screenshots/`](screenshots/).
 | `Packages/Features` | Feature screens (SwiftUI) |
 | `Packages/Core/*` | Model, Storage, Geo, Sources, Ranking, DesignSystem |
 | `project.yml` | XcodeGen spec for the app project |
-| `Config/` | xcconfig build settings; `Secrets.xcconfig` (gitignored) holds the TMDB key |
+| `Config/` | xcconfig build settings; `Secrets.xcconfig` (gitignored) for any keys (none today) |
 | `screenshots/` | Per-issue screenshots from CI |
 
 ## Licence

@@ -11,7 +11,7 @@ extension ExperienceCollection {
     var takesLocation: Bool {
         switch itemSource {
         case .mapkit, .manual: true
-        case .tmdb, .airlineCatalog, .countryCatalog: false
+        case .films, .airlineCatalog, .countryCatalog: false
         }
     }
 

@@ -47,7 +47,7 @@ public enum PreviewData {
             kind: .films,
             ratingMode: .log,
             defaultView: .grid,
-            itemSource: .tmdb,
+            itemSource: .films,
             sortIndex: 2,
         )
         for collection in [cafes, countries, films] {
@@ -59,7 +59,7 @@ public enum PreviewData {
         let japan = repository.upsertItem(named: "Japan", externalRef: "iso:JP", in: countries)
         repository.addEntry(to: japan, date: .now.addingTimeInterval(-40 * day), notes: "Cherry blossom in Kyoto.")
         repository.upsertItem(named: "Portugal", externalRef: "iso:PT", in: countries)
-        let film = repository.upsertItem(named: "Perfect Days", externalRef: "tmdb:976893", in: films)
+        let film = repository.upsertItem(named: "Perfect Days", externalRef: "wikidata:Q117663112", in: films)
         repository.addEntry(to: film, date: .now.addingTimeInterval(-7 * day), rating: 5, notes: "Quietly wonderful.")
         try repository.save()
     }

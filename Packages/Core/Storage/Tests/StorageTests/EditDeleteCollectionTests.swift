@@ -49,7 +49,7 @@ struct EditDeleteCollectionTests {
         try repository.update(films, from: draft)
         #expect(films.name == "Movies")
         #expect(films.kind == .films)
-        #expect(films.itemSource == .tmdb)
+        #expect(films.itemSource == .films)
     }
 
     @Test func emptyNameIsRejectedOnEdit() throws {

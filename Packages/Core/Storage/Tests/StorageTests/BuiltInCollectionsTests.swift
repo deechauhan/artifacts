@@ -36,7 +36,7 @@ struct BuiltInCollectionsTests {
         #expect(byKind[.airlines]?.ratingMode == .log)
         #expect(byKind[.airlines]?.itemSource == .airlineCatalog)
         #expect(byKind[.films]?.ratingMode == .log)
-        #expect(byKind[.films]?.itemSource == .tmdb)
+        #expect(byKind[.films]?.itemSource == .films)
     }
 
     @Test func seedingIsIdempotent() throws {

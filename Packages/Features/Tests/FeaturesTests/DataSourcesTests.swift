@@ -13,17 +13,18 @@ struct DataSourcesTests {
         #expect(Set(DataSource.all.map(\.id)).count == DataSource.all.count)
     }
 
-    @Test func onlyAppleMapsTMDBAndYourICloudCanBeSentAnything() {
+    @Test func onlyAppleMapsWikidataAndYourICloudCanBeSentAnything() {
         // The privacy seal promises only searches and map tiles leave the phone (iCloud backup
         // isn't built yet): if a new online source is added, the seal's wording changes with it.
         let online = DataSource.all.filter(\.isOnline).map(\.id)
-        #expect(online == ["apple-maps", "tmdb", "icloud"])
+        #expect(online == ["apple-maps", "wikidata", "icloud"])
         let bundled = DataSource.all.filter { !$0.isOnline }.map(\.id)
         #expect(bundled == ["natural-earth", "openflights"])
     }
 
-    @Test func tmdbIsCreditedInTheWordsItsTermsAskFor() throws {
-        let tmdb = try #require(DataSource.all.first { $0.id == "tmdb" })
-        #expect(tmdb.licence == "This product uses the TMDB API but is not endorsed or certified by TMDB.")
+    @Test func wikidataIsCreditedAsPublicDomainAndSendsOnlyTheTitle() throws {
+        let wikidata = try #require(DataSource.all.first { $0.id == "wikidata" })
+        #expect(wikidata.licence.contains("CC0"))
+        #expect(wikidata.sends == "The film title you type.")
     }
 }

@@ -9,7 +9,7 @@
 | Backup | iCloud Drive ubiquity container: versioned export bundle (JSON + photos) |
 | Sync (later) | SwiftData + CloudKit private database, or GRDB + `CKSyncEngine` if we need control (ADR) |
 | Maps | MapKit; `MKMapView` via `UIViewRepresentable` where clustering is needed |
-| Search | `MKLocalSearch` for places; TMDB for films; bundled datasets for countries/airlines |
+| Search | `MKLocalSearch` for places; Wikidata for films; bundled datasets for countries/airlines |
 | Geo | Bundled Natural Earth admin-0 GeoJSON; offline point-in-polygon for country lookup |
 | Tests | Swift Testing for unit tests, XCUITest for key flows |
 | CI | GitHub Actions on macOS runners: build + test on every PR |
@@ -22,7 +22,7 @@ Features/        — Timeline, QuickLog, Collections, EntryDetail, Map, Settings
 Core/Model       — SwiftData models + migrations (VersionedSchema)
 Core/Storage     — ModelContainer setup, repositories, export/import (backup format)
 Core/Geo         — country polygons, point-in-polygon, reverse-geocode helpers
-Core/Sources     — PlaceSearch (MapKit), FilmSearch (TMDB), CountryCatalog, AirlineCatalog
+Core/Sources     — PlaceSearch (MapKit), WikidataFilms (film search), CountryCatalog, AirlineCatalog
 Core/Ranking     — pairwise comparison ranking engine
 Core/DesignSystem— colours, type, components
 ```
@@ -41,7 +41,7 @@ All attributes optional or defaulted; all relationships optional; no unique cons
     var kind: CollectionKind = .custom      // cafes, restaurants, countries, cities, airlines, films, custom
     var ratingMode: RatingMode = .stars     // checklist, log, ranked, stars
     var defaultView: ViewMode = .list       // list, grid, ranked, progress, map
-    var itemSource: ItemSource = .manual    // mapkit, tmdb, countryCatalog, airlineCatalog, manual
+    var itemSource: ItemSource = .manual    // mapkit, films (stored "tmdb"), countryCatalog, airlineCatalog, manual
     var fieldSchemaJSON: Data? = nil        // custom field definitions
     var sortIndex: Int = 0
     @Relationship(deleteRule: .cascade, inverse: \Item.collection) var items: [Item]? = []
@@ -50,7 +50,7 @@ All attributes optional or defaulted; all relationships optional; no unique cons
 @Model final class Item {
     var id: UUID = UUID()
     var name: String = ""
-    var externalRef: String? = nil          // "iso:JP", "iata:BA", "tmdb:12345", "mk:<id>"
+    var externalRef: String? = nil          // "iso:JP", "iata:BA", "wikidata:Q117663112", "mk:<id>"
     var latitude: Double? = nil
     var longitude: Double? = nil
     var countryCode: String? = nil
@@ -118,10 +118,9 @@ renumbering; periodic rebalance.
 
 - No third-party analytics or ads SDKs. Privacy nutrition label: "Data not collected".
 - What leaves the phone: place searches and "near you" guesses go to Apple Maps (the typed text and,
-  only with location allowed, roughly where you are); film searches go to TMDB (the typed title, and
-  the country for "now showing"); map tiles; later, backups to the user's own iCloud. Everything
+  only with location allowed, roughly where you are); film searches go to Wikidata (the typed title only); map tiles; later, backups to the user's own iCloud. Everything
   else is bundled (Natural Earth, OpenFlights). About lists each source from `DataSource.all`, and
-  its privacy seal must stay in step with that list. TMDB is credited with the notice its terms ask
-  for.
-- TMDB key stored outside the repo (xcconfig not committed; CI secret).
+  its privacy seal must stay in step with that list. Wikidata's data is public domain (CC0)
+  and credited in About.
+- No API keys: film search uses Wikidata (#269). Any future key goes in the gitignored `Config/Secrets.xcconfig`.
 - Optional app lock (Face ID) post-MVP.

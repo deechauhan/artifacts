@@ -48,7 +48,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: App/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Artifacts
-        # Only HTTPS to Apple and TMDB: exempt from export documentation, so TestFlight
+        # Only HTTPS to Apple and Wikidata: exempt from export documentation, so TestFlight
         # doesn't stop each upload to ask.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

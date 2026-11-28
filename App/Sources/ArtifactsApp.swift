@@ -17,6 +17,7 @@ struct ArtifactsApp: App {
     /// `-stressItems N` adds N ranked cafés (with `-inMemoryStore`, for performance runs),
     /// `-stressPlaces N` scatters N places round 28 cities (with `-inMemoryStore`, for the Atlas),
     /// `-samplePlaces` searches a fixed set of London places instead of Apple Maps,
+    /// `-sampleFilms` searches a few fixed films instead of Wikidata (every UI test passes it),
     /// `-fakeAuthenticator` passes the app lock without Face ID (the simulator has none).
     private let arguments = ProcessInfo.processInfo.arguments
     private let container: ModelContainer
@@ -77,9 +78,9 @@ struct ArtifactsApp: App {
                 } else if arguments.contains("-countryPicker") {
                     CountryPickerScreen()
                 } else if arguments.contains("-samplePlaces") {
-                    RootView().searchingSamplePlaces()
+                    RootView().searchingSamplePlaces().searchingSampleFilms(arguments.contains("-sampleFilms"))
                 } else {
-                    RootView()
+                    RootView().searchingSampleFilms(arguments.contains("-sampleFilms"))
                 }
             }
             .preferredColorScheme(arguments.contains("-forceDarkMode") ? .dark : nil)
