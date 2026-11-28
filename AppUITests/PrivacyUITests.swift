@@ -57,4 +57,38 @@ final class PrivacyUITests: UITestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 10), "Nothing said it was deleted")
         XCTAssertTrue(done.label.hasPrefix("Deleted"), done.label)
     }
+
+    /// Delete all data with every tab already open: the cabinet, an open drawer and the Atlas
+    /// all hold things being deleted (#286).
+    @MainActor
+    func testDeleteAllDataWithEveryTabOpenDoesntCrash() {
+        let app = launch(["-resetState", "-sampleData"])
+        openCollectionsAndWait(app)
+        openDrawer(app, "Cafés")
+        app.tabBars.buttons["Atlas"].tap()
+        XCTAssertTrue(app.navigationBars["Atlas"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Journal"].tap()
+        openSettings(app)
+        let link = app.buttons["deleteDataLink"]
+        for _ in 0 ..< 6 where !link.exists {
+            app.swipeUp()
+        }
+        link.tap()
+        app.buttons["deleteAllButton"].tap()
+        app.buttons.matching(identifier: "deleteContinue").firstMatch.tap()
+        let confirm = app.buttons.matching(identifier: "deleteConfirm").firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        let done = app.descendants(matching: .any)["deleteDone"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        attachScreenshot(of: app, named: "delete-all-done")
+        app.buttons["deleteDoneOK"].tap()
+
+        // The app came back fresh: through every tab, still running.
+        for tab in ["Collections", "Atlas", "Journal", "Collections"] {
+            app.tabBars.buttons[tab].tap()
+            sleep(1)
+            XCTAssertEqual(app.state, .runningForeground, "Crashed on \(tab) after deleting")
+        }
+    }
 }
