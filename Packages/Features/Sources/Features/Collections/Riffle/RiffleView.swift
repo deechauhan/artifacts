@@ -27,11 +27,17 @@ struct RiffleView: View {
     @State private var dragStart: Double?
     @State private var lastMove: Date?
     @State private var detents = 0
-    @State private var width = 0.0
+    /// The stack's own width, measured: whatever the rail, margins and spacing leave it (#263).
+    @State private var stackWidth = 0.0
 
-    /// The card's width: as wide as fits beside the rail, up to 320 pt.
+    /// The card's width: the stack's, up to 320 pt (and 200 pt until it has been measured).
     private var cardWidth: Double {
-        min(max(width - RiffleRail.width - Spacing.large * 2, 200), 320)
+        stackWidth > 0 ? min(stackWidth, 320) : 200
+    }
+
+    /// A jump rail with one mark has nowhere to jump: it would read as a stray tab (#263).
+    private var showsRail: Bool {
+        index.marks.count > 1
     }
 
     var body: some View {
@@ -42,14 +48,15 @@ struct RiffleView: View {
                 .accessibilityHidden(true)
             HStack(alignment: .bottom, spacing: Spacing.small) {
                 stack
-                RiffleRail(marks: index.marks, front: pager.frontIndex) { jump(to: $0) }
+                if showsRail {
+                    RiffleRail(marks: index.marks, front: pager.frontIndex) { jump(to: $0) }
+                }
             }
             .padding(.horizontal, Spacing.large)
             DrawerLip(collection: collection, shut: shut)
                 .padding(.horizontal, Spacing.medium)
         }
         .padding(.bottom, Spacing.medium)
-        .onGeometryChange(for: Double.self, of: { Double($0.size.width) }, action: { width = $0 })
         .detentHaptic(trigger: detents)
         .onAppear(perform: sync)
         .onChange(of: index.cards.map(\.id)) { _, _ in sync() }
@@ -69,6 +76,7 @@ struct RiffleView: View {
             minHeight: cardWidth * RiffleCardView.aspect + RiffleCardGeometry.step * 5,
             alignment: .bottom,
         )
+        .onGeometryChange(for: Double.self, of: { Double($0.size.width) }, action: { stackWidth = $0 })
         .contentShape(Rectangle())
         .gesture(drag)
         .accessibilityElement(children: .contain)
