@@ -12,6 +12,9 @@ import SwiftUI
 struct ItemDetailScreen: View {
     let item: Item
     @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    /// This item, while its deletion waits for a yes (#260).
+    @State private var deleting: Item?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var editing: EditedEntry?
@@ -43,6 +46,39 @@ struct ItemDetailScreen: View {
     }
 
     var body: some View {
+        // Deleted: nothing to show while the page goes back.
+        if item.isDeleted || item.modelContext == nil {
+            Color.clear
+        } else {
+            page
+                .toolbar { menu }
+        }
+    }
+
+    private var menu: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                Button("Delete \(item.name)", systemImage: "trash", role: .destructive) {
+                    deleting = item
+                }
+                .accessibilityIdentifier("deleteItem")
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+            .accessibilityLabel("More")
+            .accessibilityIdentifier("itemMenu")
+            // On the button, so the question comes out of the menu that asked it.
+            .confirmsItemDeletion($deleting, deleted: goBack)
+        }
+    }
+
+    /// The item is about to go: tear, and back to the drawer.
+    private func goBack() {
+        deletions += 1
+        dismiss()
+    }
+
+    private var page: some View {
         List {
             Group {
                 if let collection {

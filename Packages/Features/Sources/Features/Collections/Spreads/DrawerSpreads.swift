@@ -19,6 +19,8 @@ struct DrawerSpread: View {
     let pick: (Item) -> Void
     /// The Menu's "Re-order by hand", when the drawer is ranked.
     var reorder: (() -> Void)?
+    /// Asks to delete an item (its hold menu and a VoiceOver action) (#260).
+    var delete: ((Item) -> Void)?
 
     var body: some View {
         VStack(spacing: Spacing.large) {
@@ -163,6 +165,13 @@ struct DrawerSpread: View {
         }
         .buttonStyle(.plain)
         .matchedGeometryEffect(id: item.id.uuidString, in: morph)
+        // Spread cards are plain buttons, so a hold menu doesn't fight a drag here (#168).
+        .contextMenu {
+            if let delete {
+                Button("Delete \(item.name)", systemImage: "trash", role: .destructive) { delete(item) }
+            }
+        }
+        .accessibilityAction(named: "Delete") { delete?(item) }
         .accessibilityIdentifier("spreadCard")
     }
 }

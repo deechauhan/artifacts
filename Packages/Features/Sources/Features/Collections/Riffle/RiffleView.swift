@@ -59,7 +59,9 @@ struct RiffleView: View {
 
     private var stack: some View {
         ZStack(alignment: .bottom) {
-            ForEach(pager.visibleIndices(), id: \.self) { cardIndex in
+            // When the drawer loses a card (an item deleted, #260) the pager catches up in
+            // `onChange`, after this render: skip indices that are gone until it has.
+            ForEach(pager.visibleIndices().filter(index.cards.indices.contains), id: \.self) { cardIndex in
                 card(at: cardIndex)
             }
         }
