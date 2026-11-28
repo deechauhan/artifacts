@@ -7,6 +7,7 @@ import SwiftUI
 /// a backup first. Nothing in iCloud or in a backup folder you saved is touched.
 struct DeleteDataView: View {
     @Environment(\.modelContext) private var context
+    @Environment(DataEraser.self) private var eraser: DataEraser?
     @AppStorage("cabinet.front") private var frontID = ""
 
     private enum Stage: Equatable {
@@ -87,11 +88,16 @@ struct DeleteDataView: View {
         }
     }
 
+    /// Hands the deleting to the app's root, which takes every screen down first (#286). Without
+    /// one (previews), deletes here.
     private func erase() {
+        if let eraser {
+            eraser.eraseEverything(in: context.container)
+            return
+        }
         do {
             let deleted = try Repository(context: context).eraseEverything()
             frontID = ""
-            // Where you live goes too, and with it, which photo visits were dealt with (#275).
             HomeStore().reset()
             VisitDecisions().reset()
             let summary = RestoreText.summary(deleted)
