@@ -1,6 +1,7 @@
 import DesignSystem
 import Foundation
 import FoundationModels
+import Geo
 import Model
 import SwiftUI
 
@@ -18,22 +19,47 @@ enum TripStory {
     }
 
     static let instructions = """
-    You write one short, warm line for a trip in someone's private journal of things they savoured. \
-    Use only what's listed: the trip's name, its days, and what they kept (places, films, notes, tags, \
-    who with). Never add a place, a person or a detail that isn't there. No hashtags, no emoji.
+    You write one short, warm line for a trip in someone's private travel journal, like a caption \
+    under a photo. Say how long the trip was and pick two or three highlights from the list, with the \
+    city they were in when it's given, in this shape: "<N> days in <places>: <a highlight> in <city> \
+    and <another> in <city>." Name only what's listed, and say only what the list says about it (a \
+    café is "a café" or "a coffee", nothing more); never add a dish, a place, a person or a detail. \
+    Don't list everything, and never mention notes, tags, films or people unless the list has them. \
+    No hashtags, no emoji.
     """
 
     static var isAvailable: Bool {
         ModelJudge.isAvailable
     }
 
-    /// What the model is told about the trip.
-    static func evidence(for trip: Trip) -> String {
+    /// What the model is told about the trip, with the city each place is in (Apple Maps), so it
+    /// can say "Lisbon" without making it up.
+    @MainActor
+    static func evidence(for trip: Trip) async -> String {
+        var cities: [UUID: String] = [:]
+        for entry in trip.entries ?? [] {
+            guard let item = entry.item, cities[item.id] == nil,
+                  let latitude = item.latitude, let longitude = item.longitude,
+                  let city = await CityNamer.city(at: GeoPoint(longitude: longitude, latitude: latitude))
+            else { continue }
+            cities[item.id] = city
+        }
+        return evidence(for: trip, cities: cities)
+    }
+
+    static func evidence(for trip: Trip, cities: [UUID: String]) -> String {
         let entries = (trip.entries ?? []).sorted { $0.date < $1.date }
         var lines = ["Trip: \(trip.name)", "When: \(TripText.dates(start: trip.start, end: trip.end))"]
+        if let start = trip.start, let end = trip.end {
+            let days = (Calendar.current.dateComponents([.day], from: start, to: end).day ?? 0) + 1
+            lines.append("Days: \(max(days, 1))")
+        }
+        lines.append("What they kept:")
         for entry in entries {
             guard let item = entry.item else { continue }
-            var parts = ["\(item.collection?.name ?? "Kept"): \(item.name)"]
+            let kind = item.collection.map { TripStory.kind($0) } ?? "kept"
+            let city = cities[item.id].map { " (in \($0))" } ?? ""
+            var parts = ["- \(kind): \(item.name)\(city)"]
             if !entry.notes.isEmpty {
                 parts.append("note: \(entry.notes)")
             }
@@ -50,11 +76,24 @@ enum TripStory {
         return lines.joined(separator: "\n")
     }
 
+    /// What a collection's things are, in a word the model reads naturally.
+    static func kind(_ collection: ExperienceCollection) -> String {
+        switch collection.kind {
+        case .cafes: "café"
+        case .restaurants: "restaurant"
+        case .countries: "country"
+        case .cities: "city"
+        case .airlines: "flight with"
+        case .films: "film"
+        case .custom: collection.name.lowercased()
+        }
+    }
+
     /// A line for the trip, or nil without the model, or if it named something not in the trip.
     @MainActor
     static func write(for trip: Trip) async -> String? {
         guard isAvailable else { return nil }
-        let evidence = evidence(for: trip)
+        let evidence = await evidence(for: trip)
         let session = LanguageModelSession(instructions: instructions)
         guard let line = try? await session.respond(to: evidence, generating: Story.self).content.line else { return nil }
         let story = line.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -107,7 +146,9 @@ struct TripStoryRow: View {
     @State private var draft = ""
 
     var body: some View {
-        Group {
+        // A stack that's always there, even before there's a story: a task on an empty view
+        // never starts.
+        VStack(alignment: .leading, spacing: 0) {
             if let story {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     Text(story)
