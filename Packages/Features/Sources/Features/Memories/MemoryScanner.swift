@@ -87,6 +87,8 @@ final class MemoryScanner {
         phase = .scanning
         save()
         var analyzer = MomentAnalyzer()
+        // Photos kept only in iCloud: downloaded to read when on Wi-Fi, else their previews (#306).
+        analyzer.downloads = await CloudPhotos.mayDownload()
         var sinceSave = 0
         for moment in moments where !state.processed.contains(moment.id) {
             if stopRequested || Task.isCancelled {
@@ -107,9 +109,18 @@ final class MemoryScanner {
     }
 
     private func record(_ analysis: MomentAnalyzer.Analysis, of moment: PhotoMoment) {
+        if case .offPhone = analysis.outcome {
+            // Not read at all: tried again next time, maybe on Wi-Fi (#306).
+            state.unreadable = (state.unreadable ?? []).union([moment.id])
+            return
+        }
         state.processed.insert(moment.id)
+        state.unreadable?.remove(moment.id)
+        if analysis.fromICloud {
+            state.fromICloud = (state.fromICloud ?? 0) + 1
+        }
         switch analysis.outcome {
-        case .offPhone: state.offPhone += 1
+        case .offPhone: break
         case .nothing: state.nothing += 1
         case let .finding(finding): state.findings.append(finding)
         }

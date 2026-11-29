@@ -80,7 +80,8 @@ struct PhotoInsightView: View {
             LabeledContent("Moments looked at", value: "\(insight.looked) of \(insight.total)")
             LabeledContent("Worth keeping", value: "\(insight.findings.count)")
             LabeledContent("Nothing to keep", value: "\(insight.nothing)")
-            LabeledContent("Only in iCloud, skipped", value: "\(insight.offPhone)")
+            LabeledContent("Read from iCloud", value: "\(insight.fromICloud)")
+            LabeledContent("Couldn't be read", value: "\(insight.offPhone)")
             LabeledContent("Asked Apple Maps / the model", value: "\(insight.placeLookups) / \(insight.modelCalls)")
             LabeledContent("Time", value: insight.elapsed.formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated)))
         }

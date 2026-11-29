@@ -58,6 +58,8 @@ final class PhotoInsight {
     private(set) var nothing = 0
     /// Moments none of whose photos were on the phone (only in iCloud).
     private(set) var offPhone = 0
+    /// Moments read from iCloud: downloaded, or from the phone's preview (#306).
+    private(set) var fromICloud = 0
     /// How many times MapKit and the model were asked.
     private(set) var placeLookups = 0
     private(set) var modelCalls = 0
@@ -95,6 +97,7 @@ final class PhotoInsight {
         total = moments.count
         phase = .looking
         var analyzer = MomentAnalyzer()
+        analyzer.downloads = await CloudPhotos.mayDownload()
         for moment in moments {
             if stopRequested {
                 break
@@ -114,6 +117,9 @@ final class PhotoInsight {
         }
         if analysis.askedModel {
             modelCalls += 1
+        }
+        if analysis.fromICloud {
+            fromICloud += 1
         }
         switch analysis.outcome {
         case .offPhone: offPhone += 1
@@ -153,6 +159,7 @@ final class PhotoInsight {
         total = 0
         nothing = 0
         offPhone = 0
+        fromICloud = 0
         placeLookups = 0
         modelCalls = 0
         elapsed = .zero

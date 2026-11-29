@@ -107,4 +107,40 @@ struct MemoryScanTests {
         let data = try JSONEncoder().encode(original)
         #expect(try JSONDecoder().decode(InsightFinding.self, from: data) == original)
     }
+
+    /// A scan saved before #306 skipped photos kept in iCloud but marked them looked at. It loads,
+    /// keeps every decision, and looks again at everything else.
+    @Test func aScanFromBeforeICloudPhotosLooksAgainButKeepsDecisions() throws {
+        let store = store()
+        var old = ScanState()
+        old.processed = ["kept", "dismissed", "skipped", "empty"]
+        old.findings = [finding("kept", daysAgo: 1, status: .added), finding("dismissed", daysAgo: 2, status: .dismissed)]
+        old.offPhone = 1
+        old.nothing = 1
+        old.total = 4
+        old.startedAt = origin
+        old.finishedAt = origin
+        // As an older build wrote it: none of the fields added since.
+        var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(old)) as? [String: Any])
+        for key in ["unreadable", "fromICloud", "version"] {
+            json[key] = nil
+        }
+        try JSONSerialization.data(withJSONObject: json).write(to: store.url)
+
+        let loaded = store.load()
+        #expect(loaded.processed == ["kept", "dismissed"])
+        #expect(loaded.findings.map(\.status) == [.added, .dismissed])
+        #expect(loaded.finishedAt == nil)
+        #expect(loaded.version == ScanState.currentVersion)
+        // It carries on rather than staying finished, and the upgrade happens once.
+        #expect(MemoryScanner(store: store).phase == .paused)
+        #expect(store.load() == loaded)
+    }
+
+    @Test func aNewScanNeedsNoUpgrade() {
+        var state = ScanState()
+        state.processed = ["a"]
+        #expect(state.upgrade() == false)
+        #expect(state.processed == ["a"])
+    }
 }

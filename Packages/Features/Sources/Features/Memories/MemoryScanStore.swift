@@ -11,11 +11,35 @@ struct ScanState: Codable, Equatable {
     /// Moments with nothing to keep, and ones whose photos are only in iCloud.
     var nothing = 0
     var offPhone = 0
+    /// Moments none of whose photos could be read yet (#306): not marked looked at, so they're
+    /// tried again on the next run. Optional, like everything added later: older saved states
+    /// load without it.
+    var unreadable: Set<String>? = []
+    /// Moments read from iCloud: a downloaded copy or the phone's preview (#306).
+    var fromICloud: Int? = 0
+    /// What the state was written by; nil before #306.
+    var version: Int? = Self.currentVersion
     /// How many moments the library had when the scan last counted.
     var total = 0
     var startedAt: Date?
     /// When the whole library had been looked through; later runs only look at new photos.
     var finishedAt: Date?
+
+    /// #306: photos kept only in iCloud are read now.
+    static let currentVersion = 2
+
+    /// A state saved before photos in iCloud could be read (#306) marked every moment as looked
+    /// at, read or not. Look again at all but the ones that found something, so what was kept
+    /// or turned down stays as it is.
+    mutating func upgrade() -> Bool {
+        guard (version ?? 1) < Self.currentVersion else { return false }
+        processed.formIntersection(findings.map(\.moment.id))
+        nothing = 0
+        offPhone = 0
+        finishedAt = nil
+        version = Self.currentVersion
+        return true
+    }
 
     /// Memories still waiting for a decision, newest first.
     var pending: [InsightFinding] {
@@ -49,8 +73,11 @@ struct MemoryScanStore {
     }
 
     func load() -> ScanState {
-        guard let data = try? Data(contentsOf: url), let state = try? JSONDecoder().decode(ScanState.self, from: data) else {
+        guard let data = try? Data(contentsOf: url), var state = try? JSONDecoder().decode(ScanState.self, from: data) else {
             return ScanState()
+        }
+        if state.upgrade() {
+            save(state)
         }
         return state
     }
