@@ -123,4 +123,9 @@ enum AtlasFilterText {
     static func buttonValue(count: Int) -> String {
         count == 0 ? "Off" : footer(count: count)
     }
+
+    /// "Filter, off" / "Filter, 1 filter on.": the state in the label too, for VoiceOver.
+    static func buttonLabel(count: Int) -> String {
+        "Filter, " + (count == 0 ? "off" : footer(count: count))
+    }
 }

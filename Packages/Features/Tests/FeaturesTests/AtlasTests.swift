@@ -135,12 +135,37 @@ struct AtlasPinTests {
         ExperienceCollection(name: "Cafés", kind: .cafes, ratingMode: .ranked)
     }
 
-    @Test func pinsOnlyShowOnceZoomedIn() {
-        #expect(!AtlasLogic.showsPins(latitudeSpan: 110))
-        #expect(!AtlasLogic.showsPins(latitudeSpan: 30.1))
-        #expect(AtlasLogic.showsPins(latitudeSpan: 30))
-        #expect(AtlasLogic.showsPins(latitudeSpan: 0.05))
-        #expect(!AtlasLogic.showsPins(latitudeSpan: 0))
+    /// Every place is pinned at every zoom (#307): zoomed out, nearby ones share a bubble.
+    @Test func zoomedOutNearbyPlacesShareABubbleZoomedInTheyStandAlone() {
+        let cafes = cafes()
+        let monmouth = place("Monmouth", at: 51.505, -0.091, in: cafes)
+        let prufrock = place("Prufrock", at: 51.52, -0.109, in: cafes)
+        let paris = place("Paris café", at: 48.85, 2.35, in: cafes)
+        let places = AtlasLogic.places(items: [monmouth, prufrock, paris])
+        // The whole world: London and Paris are a few points apart, so one bubble holds all three.
+        let world = AtlasRegion(centreLatitude: 25, centreLongitude: 10, latitudeSpan: 110, longitudeSpan: 200)
+        #expect(AtlasLogic.clusters(places, in: world).map(\.places.count) == [3])
+        // Europe: London's two cafés share a bubble, Paris has its own.
+        let europe = AtlasRegion(centreLatitude: 50, centreLongitude: 1, latitudeSpan: 12, longitudeSpan: 16)
+        let zoomedOut = AtlasLogic.clusters(places, in: europe)
+        #expect(zoomedOut.map(\.places.count).sorted() == [1, 2])
+        let both = zoomedOut.first { $0.places.count == 2 }
+        #expect(both?.places.map(\.name) == ["Monmouth", "Prufrock"])
+        // In London itself, each café is its own pin, and Paris is out of view.
+        let street = AtlasRegion(centreLatitude: 51.51, centreLongitude: -0.1, latitudeSpan: 0.05, longitudeSpan: 0.08)
+        let zoomedIn = AtlasLogic.clusters(places, in: street)
+        #expect(zoomedIn.allSatisfy { $0.isSingle })
+        #expect(zoomedIn.map { $0.places[0].name }.sorted() == ["Monmouth", "Prufrock"])
+    }
+
+    @Test func tappingABubbleZoomsToShowAllOfIt() throws {
+        let cafes = cafes()
+        let places = AtlasLogic.places(items: [place("A", at: 51.5, -0.1, in: cafes), place("B", at: 51.6, -0.3, in: cafes)])
+        let world = AtlasRegion(centreLatitude: 25, centreLongitude: 10, latitudeSpan: 110, longitudeSpan: 200)
+        let cluster = try #require(AtlasLogic.clusters(places, in: world).first)
+        let region = cluster.region
+        #expect(abs(region.center.latitude - 51.55) < 0.001)
+        #expect(region.span.latitudeDelta >= 0.2 * 1.6 - 0.001)
     }
 
     @Test func aRegionHoldsWhatIsInViewIncludingAcrossTheDateLine() {
@@ -162,18 +187,10 @@ struct AtlasPinTests {
         unplaced.collection = cafes
         unplaced.entries = [Entry()]
         let far = place("Paris café", at: 48.85, 2.35, in: cafes)
-        let found = AtlasLogic.pins(items: [shown, unvisited, stamp, unplaced, far], in: london)
-        #expect(found.map(\.name) == ["Monmouth"])
-    }
-
-    @Test func theNearestPinsComeFirstAndTheListIsCapped() {
-        let cafes = cafes()
-        let near = place("Near", at: 51.5, -0.1, in: cafes)
-        let middling = place("Middling", at: 51.6, -0.2, in: cafes)
-        let edge = place("Edge", at: 51.95, 0.6, in: cafes)
-        let everything = [edge, middling, near]
-        #expect(AtlasLogic.pins(items: everything, in: london).map(\.name) == ["Near", "Middling", "Edge"])
-        #expect(AtlasLogic.pins(items: everything, in: london, limit: 2).map(\.name) == ["Near", "Middling"])
+        let found = AtlasLogic.places(items: [shown, unvisited, stamp, unplaced, far])
+        #expect(found.map(\.name).sorted() == ["Monmouth", "Paris café"])
+        // Paris is pinned too, just not in London's view.
+        #expect(AtlasLogic.clusters(found, in: london).flatMap(\.places).map(\.name) == ["Monmouth"])
     }
 
     @Test func theCardSaysHowOftenAndWhen() {
@@ -302,10 +319,11 @@ struct AtlasFilterTests {
         }
         let region = AtlasRegion(centreLatitude: 51.5, centreLongitude: -0.1, latitudeSpan: 1, longitudeSpan: 1.5)
         let items = [old.item, recent.item].compactMap(\.self)
-        #expect(AtlasLogic.pins(items: items, in: region).count == 2)
+        #expect(AtlasLogic.places(items: items).count == 2)
         var from2024 = AtlasFilter()
         from2024.setFromYear(2024)
-        #expect(AtlasLogic.pins(items: items, in: region, filter: from2024).map(\.name) == ["New café"])
+        #expect(AtlasLogic.places(items: items, filter: from2024).map(\.name) == ["New café"])
+        #expect(AtlasLogic.clusters(AtlasLogic.places(items: items, filter: from2024), in: region).count == 1)
     }
 
     @Test func theYearsAreNewestFirstWithoutRepeats() {
@@ -323,6 +341,8 @@ struct AtlasFilterTests {
         #expect(AtlasFilterText.footer(count: 1) == "1 filter on.")
         #expect(AtlasFilterText.footer(count: 3) == "3 filters on.")
         #expect(AtlasFilterText.buttonValue(count: 0) == "Off")
+        #expect(AtlasFilterText.buttonLabel(count: 0) == "Filter, off")
+        #expect(AtlasFilterText.buttonLabel(count: 2) == "Filter, 2 filters on.")
         #expect(AtlasLogic.headline(visited: 0, isFiltered: true) == "Nothing matches these filters")
         #expect(AtlasLogic.headline(visited: 0, isFiltered: false) == "Your countries will fill with ink here")
     }
@@ -347,21 +367,27 @@ struct AtlasRingCacheTests {
         #expect(AtlasRingCache.countriesHeld == 0)
     }
 
-    @Test func fiveThousandPinsAreFilteredToTheViewAndCapped() throws {
+    @Test func fiveThousandPlacesGroupIntoAHandfulOfBubbles() throws {
         let container = try ArtifactsStore.makeContainer(.inMemory)
         try withExtendedLifetime(container) {
             let repository = Repository(context: container.mainContext)
             try BuiltInCollections.seedIfNeeded(in: repository.context)
             try PreviewData.addStressPlaces(5000, to: repository)
             let items = try repository.context.fetch(FetchDescriptor<Item>())
-            // The world is in view, so pins aren't asked for; London on its own is a crowd.
+            let places = AtlasLogic.places(items: items)
+            #expect(places.count >= 4000)
+            // However many places, the map draws at most a bubble per grid cell (and the
+            // cells the view's edges cut).
+            let cap = Int((AtlasLogic.clusterCells + 1) * (AtlasLogic.clusterCells + 1))
+            let world = AtlasRegion(centreLatitude: 25, centreLongitude: 10, latitudeSpan: 110, longitudeSpan: 200)
+            #expect(AtlasLogic.clusters(places, in: world).count <= cap)
             let london = AtlasRegion(centreLatitude: 51.5, centreLongitude: -0.1, latitudeSpan: 1.5, longitudeSpan: 2)
-            let pins = AtlasLogic.pins(items: items, in: london)
-            #expect(pins.count == AtlasLogic.pinLimit)
-            #expect(pins.allSatisfy { london.contains(latitude: $0.latitude ?? 0, longitude: $0.longitude ?? 0) })
-            // Zoomed in on one street, there's room for them all.
-            let street = AtlasRegion(centreLatitude: 51.5, centreLongitude: -0.1, latitudeSpan: 0.02, longitudeSpan: 0.03)
-            #expect(AtlasLogic.pins(items: items, in: street).count < AtlasLogic.pinLimit)
+            let inLondon = AtlasLogic.clusters(places, in: london)
+            #expect(inLondon.count <= cap)
+            #expect(inLondon.flatMap(\.places).allSatisfy { london.contains(
+                latitude: $0.point.latitude,
+                longitude: $0.point.longitude,
+            ) })
         }
     }
 }

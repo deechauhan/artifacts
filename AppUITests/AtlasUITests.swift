@@ -35,7 +35,7 @@ final class AtlasUITests: UITestCase {
         app.tabBars.buttons["Atlas"].tap()
         let button = app.buttons["atlasFilterButton"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "No filter button on the Atlas")
-        XCTAssertEqual(button.value as? String, "Off")
+        XCTAssertEqual(button.label, "Filter, off")
         button.tap()
 
         // Pick a collection: one filter on, and the map says nothing matches.
@@ -54,6 +54,48 @@ final class AtlasUITests: UITestCase {
         app.buttons["atlasFilterDone"].tap()
         XCTAssertTrue(app.staticTexts["atlasHeadline"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["atlasHeadline"].label, "Nothing matches these filters")
-        XCTAssertEqual(button.value as? String, "1 filter on.")
+        XCTAssertEqual(button.label, "Filter, 1 filter on.")
+    }
+
+    /// The Atlas's styles (#307): the globe by default, in each of its colours, then Apple's map
+    /// and satellite, with every place pinned (grouped into bubbles when zoomed out).
+    @MainActor
+    func testTheAtlasHasAGlobeInColoursAMapAndSatellite() {
+        // Places with positions to pin, round the world.
+        let app = launch(["-resetState", "-sampleData", "-stressPlaces", "400"])
+        app.tabBars.buttons["Atlas"].tap()
+        let globe = app.descendants(matching: .any)["atlasGlobe"]
+        XCTAssertTrue(globe.waitForExistence(timeout: 10), "The Atlas didn't open on the globe")
+        XCTAssertTrue(globe.label.contains("places on the globe"), globe.label)
+        XCTAssertFalse(globe.label.contains(" 0 places"), globe.label)
+        // Night is the default colours.
+        attachScreenshot(of: app, named: "atlas-globe-night")
+        globe.swipeLeft()
+        attachScreenshot(of: app, named: "atlas-globe-rolled")
+
+        let menu = app.buttons["atlasStyleMenu"]
+        for theme in ["Paper", "Ocean", "Pop"] {
+            menu.tap()
+            let option = app.buttons[theme]
+            XCTAssertTrue(option.waitForExistence(timeout: 5), "No \(theme) colours")
+            option.tap()
+            attachScreenshot(of: app, named: "atlas-globe-\(theme.lowercased())")
+        }
+        globe.pinch(withScale: 3, velocity: 2)
+        attachScreenshot(of: app, named: "atlas-globe-zoomed")
+
+        menu.tap()
+        app.buttons["Map"].tap()
+        XCTAssertTrue(globe.waitForNonExistence(timeout: 5))
+        let pinned = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'atlasCluster' OR identifier == 'atlasPin'"),
+        ).firstMatch
+        XCTAssertTrue(pinned.waitForExistence(timeout: 15), "Nothing pinned on the zoomed-out map")
+        attachScreenshot(of: app, named: "atlas-map")
+
+        menu.tap()
+        app.buttons["Satellite"].tap()
+        sleep(3)
+        attachScreenshot(of: app, named: "atlas-satellite")
     }
 }
