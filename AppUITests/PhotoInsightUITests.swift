@@ -1,7 +1,7 @@
 import XCTest
 
-/// Labs: find keepsakes in photos (#267). Opens from Settings → Photos and runs a scan of the
-/// last 30 days; with photos on the simulator it lists what it found.
+/// Labs: find keepsakes in photos (#267). Opens from Settings → Photos and runs a scan of
+/// everything, not just the last year; with photos on the simulator it lists what it found.
 final class PhotoInsightUITests: UITestCase {
     @MainActor
     func testTheLabsScanRunsFromSettings() {
@@ -15,6 +15,13 @@ final class PhotoInsightUITests: UITestCase {
         link.tap()
         XCTAssertTrue(app.navigationBars["Keepsakes in photos"].waitForExistence(timeout: 5))
         attachScreenshot(of: app, named: "photo-insight-start")
+
+        // Look back through everything, however old.
+        app.buttons["insightLookBack"].tap()
+        let everything = app.buttons["Everything"]
+        XCTAssertTrue(everything.waitForExistence(timeout: 5), "No way to look through everything")
+        everything.tap()
+        XCTAssertTrue(labelled("Every photo and video you have", in: app, prefix: true).waitForExistence(timeout: 5))
 
         // The first scan asks for the photo library: allow it if the system asks (the button's
         // wording varies by iOS version, so take any "Allow…" that isn't "Don't Allow").
