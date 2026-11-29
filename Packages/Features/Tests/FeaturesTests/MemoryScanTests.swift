@@ -165,4 +165,18 @@ struct MemoryScanTests {
         // No home set: nowhere is.
         #expect(!MemoryPlaces.HomeGround().isHome(soho, code: "GB", on: origin))
     }
+
+    /// Where photos without a place were (#332): your photos either side in one country say so.
+    @Test func photosEitherSideInOneCountryAreAGoodGuess() throws {
+        let catalog = CountryCatalog.shared
+        let usa = try #require(catalog.country(code: "US"))
+        let japan = try #require(catalog.country(code: "JP"))
+        let both = PlaceGuesser.neighbourGuess(before: usa, after: usa)
+        #expect(both?.countryCode == "US")
+        #expect(both?.isGrounded == true)
+        // Only one side: a hunch.
+        #expect(PlaceGuesser.neighbourGuess(before: usa, after: nil)?.isGrounded == false)
+        // Different countries either side: no guess from them alone.
+        #expect(PlaceGuesser.neighbourGuess(before: usa, after: japan) == nil)
+    }
 }

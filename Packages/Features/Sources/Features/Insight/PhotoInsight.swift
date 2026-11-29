@@ -180,15 +180,21 @@ final class PhotoInsight {
         await Task.detached(priority: .utility) {
             let assets = LibraryAssets.fetch(since: date)
             var sightings: [PhotoSighting] = []
+            var unplaced: [UnplacedPhoto] = []
             assets.enumerateObjects { asset, _, _ in
-                guard let created = asset.creationDate, let location = asset.location else { return }
+                guard let created = asset.creationDate else { return }
+                guard let location = asset.location else {
+                    unplaced.append(UnplacedPhoto(id: asset.localIdentifier, date: created))
+                    return
+                }
                 sightings.append(PhotoSighting(
                     id: asset.localIdentifier,
                     date: created,
                     point: GeoPoint(longitude: location.coordinate.longitude, latitude: location.coordinate.latitude),
                 ))
             }
-            return sightings
+            // A camera's photos without a place take the place of a phone photo near them (#332).
+            return sightings + PlaceInference.infer(placed: sightings, unplaced: unplaced).sightings
         }.value
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import Geo
 import Model
 import Observation
 import Photos
@@ -84,6 +85,28 @@ final class MemoriesModel {
         return repository.trips(
             from: visits, handled: decisions.handled, home: home, homeBase: base, ignoredCountries: decisions.ignoredCountries,
         )
+    }
+
+    /// Runs of photos nothing places, not yet dealt with (#332).
+    var unplacedSpans: [UnplacedSpan] {
+        let handled = VisitDecisions().handled
+        return backfill.unplacedSpans.filter { !handled.contains($0.id) }.sorted { $0.start > $1.start }
+    }
+
+    /// Keeps a run of photos without a place as a trip to `countryCode` (and `city`), once you've
+    /// said (or confirmed) where it was (#332): stamped and kept with its photos like any trip.
+    func addTrip(_ span: UnplacedSpan, in countryCode: String, city: String?, repository: Repository) {
+        guard let country = CountryCatalog.shared.country(code: countryCode) else { return }
+        // Where it was: your nearest photo in that country, else the country's middle.
+        let near = [span.before, span.after].compactMap(\.self)
+            .first { CountryCatalog.shared.country(at: $0.point)?.code == countryCode }
+        let centre = near?.point ?? InkGlobeWorld.shared.country(code: countryCode)?.anchor.point
+            ?? GeoPoint(longitude: 0, latitude: 0)
+        let visit = VisitCluster(
+            id: span.id, start: span.start, end: span.end, centre: centre, photoCount: span.count,
+            sampleIDs: span.sampleIDs, countryCode: country.code, countryName: country.name,
+        )
+        keep(.trip(visit), city: city, repository: repository)
     }
 
     /// Adds a visit as a trip from "Places in your photos", whatever the Journal made of it: its
