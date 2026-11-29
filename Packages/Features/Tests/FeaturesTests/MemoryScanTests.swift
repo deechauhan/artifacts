@@ -1,6 +1,7 @@
 import Foundation
 import Geo
 import Model
+import Storage
 import Testing
 @testable import Features
 
@@ -142,5 +143,26 @@ struct MemoryScanTests {
         state.processed = ["a"]
         #expect(state.upgrade() == false)
         #expect(state.processed == ["a"])
+    }
+
+    /// Home ground (#315): the country you lived in is never stamped from photos, and your home
+    /// city isn't added; a city far away in the same country still is.
+    @Test func homeGroundIsTheHomeCountryNearTheHomeBase() {
+        var history = HomeHistory()
+        history.setOnly(Home(countryCode: "GB"))
+        let london = GeoPoint(longitude: -0.12, latitude: 51.5)
+        let home = MemoryPlaces.HomeGround(history: history, base: london)
+        let soho = GeoPoint(longitude: -0.13, latitude: 51.51)
+        let edinburgh = GeoPoint(longitude: -3.19, latitude: 55.95)
+        let paris = GeoPoint(longitude: 2.35, latitude: 48.85)
+        #expect(home.isHomeCountry("GB", on: origin))
+        #expect(!home.isHomeCountry("FR", on: origin))
+        #expect(home.isHome(soho, code: "GB", on: origin))
+        #expect(!home.isHome(edinburgh, code: "GB", on: origin))
+        #expect(!home.isHome(paris, code: "FR", on: origin))
+        // Before the home base is known, anywhere in the home country is home.
+        #expect(MemoryPlaces.HomeGround(history: history).isHome(edinburgh, code: "GB", on: origin))
+        // No home set: nowhere is.
+        #expect(!MemoryPlaces.HomeGround().isHome(soho, code: "GB", on: origin))
     }
 }

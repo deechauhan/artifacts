@@ -128,7 +128,7 @@ final class MemoryScanner {
 
     /// Adds a memory as an entry on the day it happened, in the first collection of its kind, and
     /// copies its photos onto it.
-    func keep(_ finding: InsightFinding, named name: String, repository: Repository) {
+    func keep(_ finding: InsightFinding, named name: String, home: MemoryPlaces.HomeGround, repository: Repository) {
         guard let guess = finding.verdict ?? finding.rules,
               let collection = try? repository.collections().first(where: { $0.kind == guess.kind })
         else { return }
@@ -143,18 +143,18 @@ final class MemoryScanner {
         let moment = finding.moment
         Task { @MainActor in
             // Where it happened: its country and city, and its pin (#309).
-            await MemoryPlaces.place(item, entry: entry, moment: moment, repository: repository)
+            await MemoryPlaces.place(item, entry: entry, moment: moment, home: home, repository: repository)
             await KeptPhotos.attach(ids: ids, to: entry, repository: repository)
         }
     }
 
     /// Memories kept before #309 were never given a place: place each once.
-    func placeKeptMemories(repository: Repository) async {
+    func placeKeptMemories(home: MemoryPlaces.HomeGround, repository: Repository) async {
         for index in state.findings.indices where state.findings[index].status == .added && state.findings[index].keptAs == nil {
             let finding = state.findings[index]
             let kept = MemoryPlaces.kept(finding, repository: repository)
             if let kept {
-                await MemoryPlaces.place(kept.item, entry: kept.entry, moment: finding.moment, repository: repository)
+                await MemoryPlaces.place(kept.item, entry: kept.entry, moment: finding.moment, home: home, repository: repository)
             }
             // Done either way: one that can't be found (renamed, deleted) isn't looked for again.
             if state.findings.indices.contains(index), state.findings[index].id == finding.id {
