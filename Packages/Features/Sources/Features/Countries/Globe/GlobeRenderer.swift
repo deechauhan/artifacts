@@ -120,30 +120,29 @@ struct GlobeRenderer {
 
     // MARK: - Drawing
 
-    func draw(in context: GraphicsContext, visited: Set<String>) {
+    func draw(in context: GraphicsContext, visited: Set<String>, colours: GlobeColours = .paper) {
         let ball = Path(ellipseIn: disc)
-        context.fill(ball, with: .color(Palette.surface.color))
-        let paper = Palette.separator.color
-        let edge = Palette.background.color
+        context.fill(ball, with: .color(colours.sea))
         let fill = FillStyle(eoFill: true)
         for ring in world.land {
             if let path = outline(ring) {
-                context.fill(path, with: .color(paper), style: fill)
+                context.fill(path, with: .color(colours.land), style: fill)
             }
         }
         for country in world.countries {
             guard let path = outline(country) else { continue }
-            context.fill(path, with: .color(visited.contains(country.code) ? Palette.brand.color : paper), style: fill)
-            context.stroke(path, with: .color(edge), lineWidth: 0.5)
+            let ink = visited.contains(country.code) ? colours.visited(country.code) : colours.land
+            context.fill(path, with: .color(ink), style: fill)
+            context.stroke(path, with: .color(colours.edge), lineWidth: 0.5)
         }
         // A little shade towards the rim, so it reads as a ball rather than a disc.
         context.fill(ball, with: .radialGradient(
-            Gradient(colors: [.clear, Palette.textPrimary.color.opacity(0.1)]),
+            Gradient(colors: [.clear, colours.shade]),
             center: projection.centre,
             startRadius: projection.radius * 0.55,
             endRadius: projection.radius,
         ))
-        context.stroke(ball, with: .color(Palette.brand.color.opacity(0.35)), lineWidth: 1)
+        context.stroke(ball, with: .color(colours.rim), lineWidth: 1)
     }
 
     /// A stamp landing on `code`: the rubber's ring thunks down (1.4× to 1) on the country's

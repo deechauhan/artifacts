@@ -260,4 +260,15 @@ struct MemoriesQueueTests {
         #expect(MemoryText.title(.trip(trip("t", daysAgo: 5)), city: "Lisbon") == "A trip to Lisbon, 🇵🇹 Portugal")
         #expect(MemoryText.title(.trip(trip("t", daysAgo: 5)), city: "Portugal") == "A trip to 🇵🇹 Portugal")
     }
+
+    /// Labs can look through the whole library, not just the last year.
+    @MainActor
+    @Test func labsLooksBackAsFarAsAsked() throws {
+        let insight = PhotoInsight()
+        insight.days = 30
+        let since = try #require(insight.since)
+        #expect(abs(since.timeIntervalSinceNow + 30 * 86400) < 3600 * 2)
+        insight.days = PhotoInsight.everything
+        #expect(insight.since == nil)
+    }
 }

@@ -6,15 +6,19 @@ import Model
 import SwiftData
 import SwiftUI
 
-/// The Atlas (#49): a muted world map with every country you've been to washed in plum ink.
-/// Tap a country to see what you've savoured there. Drawn from the bundled outlines, so the
-/// ink is there offline; the map underneath is Apple Maps, muted so the ink is the loudest thing.
+/// The Atlas (#49, #307): everything you've savoured in one view. Every country you've been to
+/// washed in ink and every place pinned in its collection's colour, on a big ink globe to roll
+/// (in a choice of colours), Apple's map, or its satellite imagery. Tap a country to see what
+/// you've savoured there, a pin for that place. The ink is drawn from the bundled outlines, so
+/// it's there offline.
 struct AtlasScreen: View {
+    @AppStorage(AtlasStyle.storageKey) private var style = AtlasStyle.globe
+    @AppStorage(AtlasTheme.storageKey) private var theme = AtlasTheme.night
     @Query private var items: [Item]
     @Query private var entries: [Entry]
     @State private var store = AtlasFilterStore.shared
     @State private var sheet: AtlasSheet?
-    /// What the map shows now; pins appear once it's zoomed in.
+    /// What the map shows now, for grouping the pins.
     @State private var region: AtlasRegion?
     @State private var position = MapCameraPosition.region(
         MKCoordinateRegion(
@@ -30,10 +34,17 @@ struct AtlasScreen: View {
         AtlasLogic.inkedCodes(items: items, entries: entries, filter: store.filter)
     }
 
-    /// The places to pin: none while the world is in view.
-    private var pins: [Item] {
-        guard let region, AtlasLogic.showsPins(latitudeSpan: region.latitudeSpan) else { return [] }
-        return AtlasLogic.pins(items: items, in: region, filter: store.filter)
+    /// Every place to pin, at every zoom.
+    private var places: [AtlasPlace] {
+        AtlasLogic.places(items: items, filter: store.filter)
+    }
+
+    /// The places on the map, grouped where they crowd together.
+    private func clusters(of places: [AtlasPlace]) -> [AtlasCluster] {
+        AtlasLogic.clusters(
+            places,
+            in: region ?? AtlasRegion(centreLatitude: 25, centreLongitude: 10, latitudeSpan: 110, longitudeSpan: 200),
+        )
     }
 
     var body: some View {
@@ -42,6 +53,9 @@ struct AtlasScreen: View {
                 .navigationTitle("Atlas")
                 .navigationBarTitleDisplayModeInline()
                 .toolbar {
+                    ToolbarItem(placement: .topBarLeadingCompat) {
+                        styleMenu
+                    }
                     ToolbarItem(placement: .primaryAction) {
                         Button {
                             sheet = .filters
@@ -53,6 +67,8 @@ struct AtlasScreen: View {
                                     : "line.3.horizontal.decrease.circle",
                             )
                         }
+                        // In the label as well: iOS 27 doesn't pass a toolbar button's value on.
+                        .accessibilityLabel(AtlasFilterText.buttonLabel(count: store.filter.partsOn))
                         .accessibilityValue(AtlasFilterText.buttonValue(count: store.filter.partsOn))
                         .accessibilityIdentifier("atlasFilterButton")
                     }
@@ -60,42 +76,41 @@ struct AtlasScreen: View {
         }
     }
 
+    /// Globe, map or satellite, and the globe's colours.
+    private var styleMenu: some View {
+        Menu {
+            Picker("Style", selection: $style) {
+                ForEach(AtlasStyle.allCases) { style in
+                    Label(style.title, systemImage: style.symbol).tag(style)
+                }
+            }
+            if style == .globe {
+                Picker("Colours", selection: $theme) {
+                    ForEach(AtlasTheme.allCases) { theme in
+                        Text(theme.title).tag(theme)
+                    }
+                }
+            }
+        } label: {
+            Label("Style", systemImage: style.symbol)
+        }
+        .accessibilityValue(style == .globe ? "\(style.title), \(theme.title)" : style.title)
+        .accessibilityIdentifier("atlasStyleMenu")
+    }
+
     private var atlas: some View {
         let visited = visited
-        return MapReader { proxy in
-            Map(position: $position, interactionModes: [.pan, .zoom]) {
-                ForEach(visited.sorted(), id: \.self) { code in
-                    if let country = catalog.country(code: code) {
-                        ForEach(Array(AtlasRingCache.rings(of: country).enumerated()), id: \.offset) { _, ring in
-                            MapPolygon(coordinates: ring)
-                                .foregroundStyle(Palette.brand.color.opacity(0.55))
-                                .stroke(Palette.brand.color, lineWidth: 1)
-                        }
-                    }
-                }
-                ForEach(pins, id: \.id) { item in
-                    if let latitude = item.latitude, let longitude = item.longitude {
-                        Annotation(item.name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude)) {
-                            Button {
-                                sheet = .place(item.id)
-                            } label: {
-                                AtlasPinView(item: item)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .annotationTitles(.hidden)
-                    }
-                }
-            }
-            .onMapCameraChange(frequency: .onEnd) { context in
-                region = AtlasRegion(context.region)
-            }
-            .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
-            .onTapGesture(coordinateSpace: .local) { point in
-                guard let coordinate = proxy.convert(point, from: .local),
-                      let country = AtlasLogic.country(at: coordinate, in: catalog)
-                else { return }
-                sheet = .country(country.code)
+        return Group {
+            if style == .globe {
+                AtlasGlobe(
+                    visited: visited,
+                    places: places,
+                    theme: theme,
+                    onCountry: { sheet = .country($0) },
+                    onPlace: { sheet = .place($0) },
+                )
+            } else {
+                map(visited: visited)
             }
         }
         .overlay(alignment: .top) {
@@ -119,6 +134,63 @@ struct AtlasScreen: View {
                 AtlasPinCard(itemID: id)
                     .presentationDetents([.medium, .large])
             }
+        }
+    }
+
+    private func map(visited: Set<String>) -> some View {
+        MapReader { proxy in
+            Map(position: $position, interactionModes: [.pan, .zoom]) {
+                ForEach(visited.sorted(), id: \.self) { code in
+                    if let country = catalog.country(code: code) {
+                        ForEach(Array(AtlasRingCache.rings(of: country).enumerated()), id: \.offset) { _, ring in
+                            MapPolygon(coordinates: ring)
+                                .foregroundStyle(Palette.brand.color.opacity(0.55))
+                                .stroke(Palette.brand.color, lineWidth: 1)
+                        }
+                    }
+                }
+                ForEach(clusters(of: places)) { cluster in
+                    Annotation(
+                        cluster.isSingle ? cluster.places[0].name : "\(cluster.places.count) places",
+                        coordinate: CLLocationCoordinate2D(latitude: cluster.latitude, longitude: cluster.longitude),
+                    ) {
+                        Button {
+                            open(cluster)
+                        } label: {
+                            if cluster.isSingle {
+                                AtlasPinView(place: cluster.places[0])
+                            } else {
+                                AtlasClusterView(cluster: cluster)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .annotationTitles(.hidden)
+                }
+            }
+            .onMapCameraChange(frequency: .onEnd) { context in
+                region = AtlasRegion(context.region)
+            }
+            .mapStyle(
+                style == .satellite
+                    ? .hybrid(elevation: .realistic, pointsOfInterest: .excludingAll)
+                    : .standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll),
+            )
+            .onTapGesture(coordinateSpace: .local) { point in
+                guard let coordinate = proxy.convert(point, from: .local),
+                      let country = AtlasLogic.country(at: coordinate, in: catalog)
+                else { return }
+                sheet = .country(country.code)
+            }
+        }
+    }
+
+    /// A single place opens its card; a cluster zooms in to show what's in it.
+    private func open(_ cluster: AtlasCluster) {
+        if cluster.isSingle {
+            sheet = .place(cluster.places[0].id)
+        } else {
+            withAnimation { position = .region(cluster.region) }
         }
     }
 }

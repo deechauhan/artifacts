@@ -29,6 +29,8 @@ struct ArtifactsApp: App {
             UserDefaults.standard.removeObject(forKey: "seal.hasLearnedHold")
             UserDefaults.standard.removeObject(forKey: "onboarding.completed")
             UserDefaults.standard.removeObject(forKey: "cabinet.front")
+            UserDefaults.standard.removeObject(forKey: "atlas.style")
+            UserDefaults.standard.removeObject(forKey: "atlas.theme")
             AppLockDefaults.reset()
             HomeStore().reset()
             PhotoMemories.reset()

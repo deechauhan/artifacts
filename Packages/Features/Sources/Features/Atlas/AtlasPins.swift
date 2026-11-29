@@ -6,11 +6,24 @@ import SwiftUI
 /// A place on the map: a small keepsake-paper disc in its collection's icon, ringed in the
 /// collection's ink (#51).
 struct AtlasPinView: View {
-    let item: Item
+    let name: String
+    let symbol: String
+    let ink: Color
+
+    init(item: Item) {
+        name = item.name
+        symbol = item.collection?.icon ?? "mappin"
+        ink = item.collection?.accent.token.color ?? Palette.brand.color
+    }
+
+    init(place: AtlasPlace) {
+        name = place.name
+        symbol = place.symbol
+        ink = place.ink
+    }
 
     var body: some View {
-        let ink = item.collection?.accent.token.color ?? Palette.brand.color
-        Image(systemName: item.collection?.icon ?? "mappin")
+        Image(systemName: symbol)
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(ink)
             .frame(width: 32, height: 32)
@@ -18,10 +31,33 @@ struct AtlasPinView: View {
             .overlay(Circle().strokeBorder(ink, lineWidth: 2.5))
             .shadow(color: Palette.textPrimary.color.opacity(0.25), radius: 3, y: 2)
             .contentShape(Circle())
-            .accessibilityLabel(item.name)
+            .accessibilityLabel(name)
             .accessibilityHint("Shows this place")
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("atlasPin")
+    }
+}
+
+/// Places crowded together at this zoom (#307): a bubble in their commonest ink with how many
+/// there are, a little bigger the more it holds. Tapping zooms in.
+struct AtlasClusterView: View {
+    let cluster: AtlasCluster
+
+    var body: some View {
+        let count = cluster.places.count
+        let side = min(34 + CGFloat(count).squareRoot() * 4, 64)
+        Text(count > 999 ? "999+" : "\(count)")
+            .font(.system(.callout, design: .serif, weight: .bold).monospacedDigit())
+            .foregroundStyle(.white)
+            .frame(width: side, height: side)
+            .background(cluster.ink, in: Circle())
+            .overlay(Circle().strokeBorder(.white, lineWidth: 2.5))
+            .shadow(color: Palette.textPrimary.color.opacity(0.3), radius: 3, y: 2)
+            .contentShape(Circle())
+            .accessibilityLabel("\(count) places")
+            .accessibilityHint("Zooms in to show them")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("atlasCluster")
     }
 }
 
