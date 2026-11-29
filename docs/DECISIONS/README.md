@@ -7,9 +7,12 @@ Status moves Proposed → Accepted → (Superseded by NNNN).
 |---|---|---|---|
 | [0001](0001-minimum-ios-version.md) | Minimum iOS version (iOS 26+) | Accepted | #7 |
 | 0002 | Sync strategy: SwiftData + CloudKit vs GRDB + CKSyncEngine | Proposed | Spike in E10 |
-| 0003 | Map clustering: MKMapView vs ClusterMap | Proposed | Spike in E9 |
+| 0003 | Map clustering: MKMapView vs ClusterMap | Superseded by 0007 | Spike in E9 |
 | [0004](0004-cabinet-riffle-hand.md) | Cabinet, riffle and hand: how they're built | Accepted (device timings pending, #149) | #148 |
+| 0005 | Photo insight: what's read from photos, and how | Proposed | #267 |
+| [0006](0006-pictures-for-things.md) | Pictures for things | Accepted | #282 |
+| [0007](0007-atlas-rendering.md) | Atlas rendering: ink, pins and bubbles at thousands of places | Accepted (device timings pending, #149) | #120, #307 |
 
 Decisions already settled during planning (see `CLAUDE.md`): native SwiftUI, local-first SwiftData,
-CloudKit-compatible schema from day one, MapKit for places, bundled Natural Earth polygons, TMDB for
-films, photos stored in-app.
+CloudKit-compatible schema from day one, MapKit for places, bundled Natural Earth polygons, Wikidata
+for films (TMDB until #269), photos stored in-app.
