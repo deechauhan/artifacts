@@ -67,7 +67,8 @@ final class PhotoBackfill {
             // Done at the end of the library; a page that didn't move on would loop for ever, so
             // it counts as the end too.
             if page.next >= page.total || page.next <= before {
-                visits = VisitClusterer.clusters(from: sightings)
+                // Every visit, even of one photo: trips need three photos once merged (#309).
+                visits = VisitClusterer.clusters(from: sightings, minimumPhotos: 1)
                 phase = .finished
                 return
             }

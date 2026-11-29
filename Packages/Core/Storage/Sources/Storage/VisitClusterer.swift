@@ -60,7 +60,9 @@ public struct VisitCluster: Sendable, Equatable, Identifiable {
 /// Photos are taken in time order; one joins the visit before it unless more than
 /// `maximumGap` has passed or it is more than `maximumDistance` from the visit's centre, so a
 /// week in Lisbon with a day trip to Sintra is two visits, and flying home starts another. Visits
-/// of fewer than `minimumPhotos` are dropped: one stray photo is not somewhere you went.
+/// of fewer than `minimumPhotos` are dropped: one stray photo is not somewhere you went. The
+/// photo scan keeps them all (`minimumPhotos: 1`) and asks for three per *trip* instead, once a
+/// country's visits are merged (#309): a road trip with a photo or two at each stop is a trip.
 public enum VisitClusterer {
     public static let maximumGap: TimeInterval = 36 * 3600
     /// In kilometres.
@@ -69,7 +71,11 @@ public enum VisitClusterer {
     public static let sampleCount = 4
 
     /// The visits in `sightings` (any order), earliest first.
-    public static func clusters(from sightings: [PhotoSighting], catalog: CountryCatalog = .shared) -> [VisitCluster] {
+    public static func clusters(
+        from sightings: [PhotoSighting],
+        catalog: CountryCatalog = .shared,
+        minimumPhotos: Int = minimumPhotos,
+    ) -> [VisitCluster] {
         var visits: [[PhotoSighting]] = []
         var current: [PhotoSighting] = []
         var centre: GeoPoint?

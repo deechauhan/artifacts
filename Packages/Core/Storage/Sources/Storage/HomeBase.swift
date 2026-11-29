@@ -13,7 +13,11 @@ public enum HomeBase {
     /// The centre of the visit with the most photos of the home country's visits within
     /// `groundKilometres` of it, or nil when there are none.
     public static func centre(of visits: [VisitCluster], in countryCode: String) -> GeoPoint? {
-        let local = visits.filter { $0.countryCode == countryCode }
+        // Where most photos were taken is among the bigger visits; a scan keeps every stray photo
+        // as a visit too (#309), and comparing them all with each other would be slow.
+        let inCountry = visits.filter { $0.countryCode == countryCode }
+        let substantial = inCountry.filter { $0.photoCount >= VisitClusterer.minimumPhotos }
+        let local = substantial.isEmpty ? inCountry : substantial
         var best: (centre: GeoPoint, photos: Int)?
         for candidate in local {
             let photos = local

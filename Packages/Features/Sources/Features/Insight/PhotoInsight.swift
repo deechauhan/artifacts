@@ -26,6 +26,8 @@ struct InsightFinding: Identifiable, Equatable, Codable {
     /// Whether the model was asked at all.
     let modelAsked: Bool
     var status = Status.suggested
+    /// The name it was kept under (#309); nil for memories kept before that, until they're placed.
+    var keptAs: String?
 
     /// The model's answer when it was asked (it can overrule the rules, even to nothing), else the
     /// rules'.

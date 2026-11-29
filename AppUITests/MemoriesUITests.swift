@@ -216,4 +216,32 @@ final class MemoriesUITests: UITestCase {
         app.buttons["photoViewerClose"].tap()
         XCTAssertTrue(page.waitForExistence(timeout: 5))
     }
+
+    /// Places in your photos (#309): every country the photos were taken in, why each trip is or
+    /// isn't offered, and a way to add one from there. The simulator's Iceland photos are a trip.
+    @MainActor
+    func testPlacesInYourPhotosSaysWhyAndCanAddATrip() {
+        let app = launch(["-resetState", "-memories"])
+        answerHomeWithTheSuggestion(app)
+        startLooking(app)
+        XCTAssertTrue(app.staticTexts["memoryTitle"].waitForExistence(timeout: 120), "The scan found nothing")
+
+        app.buttons["memoriesButton"].tap()
+        let places = app.buttons["memoriesPlaces"]
+        for _ in 0 ..< 4 where !places.isHittable {
+            app.swipeUp()
+        }
+        places.tap()
+        let iceland = app.buttons["placesCountry-IS"]
+        XCTAssertTrue(iceland.waitForExistence(timeout: 30), "Iceland isn't among the places")
+        XCTAssertTrue(iceland.label.contains("waiting in the Journal"), iceland.label)
+        attachScreenshot(of: app, named: "places-in-photos")
+        iceland.tap()
+        let add = app.buttons["placesAddTrip"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let kept = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'already kept'")).firstMatch
+        XCTAssertTrue(kept.waitForExistence(timeout: 20), "Adding the trip didn't keep it")
+        attachScreenshot(of: app, named: "places-trip-added")
+    }
 }

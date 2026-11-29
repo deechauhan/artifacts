@@ -60,11 +60,33 @@ final class MemoriesModel {
     private(set) var phase: Phase
     private(set) var home = HomeStore().history
     /// Visits found in the country-level pass (where and when each photo was taken).
-    private var visits: [VisitCluster] = []
+    private(set) var visits: [VisitCluster] = []
     /// The visits as trips worth offering: merged, away from home, not dealt with (#276, #277).
     private var offered: [VisitCluster] = []
     let scanner: MemoryScanner
     private let backfill = PhotoBackfill()
+
+    /// The pass that reads where and when each photo was taken, for "Places in your photos".
+    var tripScan: PhotoBackfill {
+        backfill
+    }
+
+    /// Every trip in your photos and why each is or isn't waiting in the Journal (#309): the same
+    /// trips the Journal offers from.
+    func trips(repository: Repository) -> [(trip: VisitCluster, standing: VisitStanding)] {
+        let decisions = VisitDecisions()
+        let base = home.current.flatMap { HomeBase.centre(of: visits, in: $0.countryCode) }
+        return repository.trips(
+            from: visits, handled: decisions.handled, home: home, homeBase: base, ignoredCountries: decisions.ignoredCountries,
+        )
+    }
+
+    /// Adds a visit as a trip from "Places in your photos", whatever the Journal made of it: its
+    /// country stamped, its city added, its photos kept (#309).
+    func addTrip(_ visit: VisitCluster, repository: Repository) async {
+        let city = await CityNamer.city(at: visit.centre)
+        keep(.trip(visit), city: city, repository: repository)
+    }
 
     init(scanner: MemoryScanner = .shared) {
         self.scanner = scanner
@@ -135,6 +157,7 @@ final class MemoriesModel {
             phase = granted == .authorized || granted == .limited ? .allowed : .denied
         }
         guard phase == .allowed else { return }
+        await scanner.placeKeptMemories(repository: repository)
         async let found: Void = findTrips(repository: repository)
         if !scanner.isRunning, scanner.phase != .finished || scanner.state.finishedAt == nil || catchUpDue {
             await scanner.run()
@@ -149,6 +172,8 @@ final class MemoriesModel {
     }
 
     private func findTrips(repository: Repository) async {
+        // Already reading (the Journal opened twice): let that pass finish rather than restart it.
+        guard backfill.phase != .scanning else { return }
         backfill.reset()
         await backfill.run()
         visits = backfill.visits
