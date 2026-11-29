@@ -1,3 +1,4 @@
+import AVKit
 import DesignSystem
 import Model
 import SwiftUI
@@ -15,6 +16,13 @@ struct ViewablePhoto: Identifiable {
     let takenAt: Date?
     /// The full-size copy; nil if there's none (or the photo has since been deleted).
     let full: @MainActor () -> Data?
+    /// For a video (#299): how long it runs, and the video itself, read only when it plays.
+    var duration: Double?
+    var video: (@MainActor () -> Data?)?
+
+    var isVideo: Bool {
+        duration != nil
+    }
 }
 
 extension ViewablePhoto {
@@ -28,6 +36,13 @@ extension ViewablePhoto {
             guard let photo, !photo.isDeleted, photo.modelContext != nil else { return nil }
             return photo.imageData
         }
+        duration = photo.videoDuration
+        if photo.isVideo {
+            video = { [weak photo] in
+                guard let photo, !photo.isDeleted, photo.modelContext != nil else { return nil }
+                return photo.videoData
+            }
+        }
     }
 
     /// A thumbnail on a form (kept, or picked and waiting to be sealed).
@@ -36,6 +51,8 @@ extension ViewablePhoto {
         self.thumbnail = thumbnail.data
         takenAt = thumbnail.takenAt
         full = thumbnail.full ?? { nil }
+        duration = thumbnail.videoDuration
+        video = thumbnail.video
     }
 }
 
@@ -114,8 +131,14 @@ struct PhotoViewer: View {
     private var pages: some View {
         let tabs = TabView(selection: $selection) {
             ForEach(photos) { photo in
-                ZoomablePhoto(photo: photo, isZoomed: $isZoomed)
-                    .tag(photo.id)
+                Group {
+                    if photo.isVideo {
+                        VideoPage(photo: photo)
+                    } else {
+                        ZoomablePhoto(photo: photo, isZoomed: $isZoomed)
+                    }
+                }
+                .tag(photo.id)
             }
         }
         #if os(iOS)
@@ -306,6 +329,100 @@ private struct ZoomablePhoto: View {
         #else
             return NSImage(data: data).map(Image.init(nsImage:))
         #endif
+    }
+}
+
+/// A kept video, playing (#299): sound off until you turn it on, with the system's controls. The
+/// video is written to a temporary file to play (AVPlayer plays files, not data); iOS clears it.
+private struct VideoPage: View {
+    let photo: ViewablePhoto
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        ZStack {
+            if let player {
+                VideoPlayer(player: player)
+            } else {
+                poster
+                ProgressView()
+                    .tint(.white)
+            }
+        }
+        .accessibilityLabel(VideoText.label(duration: photo.duration, takenAt: photo.takenAt))
+        .accessibilityIdentifier("photoViewerVideo")
+        .task(id: photo.id) { await start() }
+        .onDisappear { player?.pause() }
+    }
+
+    @ViewBuilder
+    private var poster: some View {
+        if let thumbnail = photo.thumbnail {
+            PhotoThumbnail(id: photo.id, data: thumbnail).image
+                .resizable()
+                .scaledToFit()
+        }
+    }
+
+    private func start() async {
+        guard player == nil, let data = photo.video?() else { return }
+        let name = "\(photo.id).mov"
+        let url = await Task.detached(priority: .userInitiated) { () -> URL? in
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("videos", isDirectory: true)
+            let url = folder.appendingPathComponent(name)
+            if !FileManager.default.fileExists(atPath: url.path) {
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                guard (try? data.write(to: url, options: .atomic)) != nil else { return nil }
+            }
+            return url
+        }.value
+        guard let url else { return }
+        let player = AVPlayer(url: url)
+        player.isMuted = true
+        self.player = player
+        player.play()
+    }
+}
+
+/// The words for a video.
+enum VideoText {
+    /// "0:12", "1:05:03".
+    static func duration(_ seconds: Double) -> String {
+        Duration.seconds(seconds.rounded()).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
+    }
+
+    /// "1 photo", "3 photos, 1 video", "1 video".
+    static func count(photos: Int, videos: Int) -> String {
+        [
+            photos == 0 ? nil : (photos == 1 ? "1 photo" : "\(photos) photos"),
+            videos == 0 ? nil : (videos == 1 ? "1 video" : "\(videos) videos"),
+        ].compactMap(\.self).joined(separator: ", ")
+    }
+
+    static func label(duration: Double?, takenAt: Date?) -> String {
+        var parts = ["Video"]
+        if let duration {
+            parts.append(Self.duration(duration))
+        }
+        if let takenAt {
+            parts.append(takenAt.formatted(date: .long, time: .shortened))
+        }
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// The play mark and length on a video's thumbnail (#299).
+struct VideoBadge: View {
+    let duration: Double
+
+    var body: some View {
+        Label(VideoText.duration(duration), systemImage: "play.fill")
+            .font(.caption2.weight(.semibold).monospacedDigit())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .background(.black.opacity(0.5), in: Capsule())
+            .padding(3)
+            .accessibilityHidden(true)
     }
 }
 

@@ -105,26 +105,7 @@ public enum BackupBundle {
         data.people = try context.fetch(FetchDescriptor<Person>())
             .map { NamedRecord(id: $0.id, name: $0.name) }
             .sorted { $0.id.uuidString < $1.id.uuidString }
-        for photo in try context.fetch(FetchDescriptor<Photo>()).sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
-            var row = PhotoRecord(
-                id: photo.id,
-                takenAt: photo.takenAt,
-                latitude: photo.latitude,
-                longitude: photo.longitude,
-                entryID: photo.entry?.id,
-            )
-            if let image = photo.imageData {
-                let path = "photos/\(photo.id.uuidString).photo"
-                row.imageFile = path
-                files[path] = image
-            }
-            if let thumbnail = photo.thumbnailData {
-                let path = "photos/\(photo.id.uuidString).thumb"
-                row.thumbnailFile = path
-                files[path] = thumbnail
-            }
-            data.photos.append(row)
-        }
+        data.photos = try exportPhotos(from: context, into: &files)
 
         files[dataPath] = try encoder(pretty: false).encode(data)
         let manifest = Manifest(
@@ -197,6 +178,39 @@ public enum BackupBundle {
             files[path] = try Data(contentsOf: url)
         }
         return files
+    }
+
+    /// Every photo's record, newest id order, with its pictures (and a video's video, #299) added
+    /// to `files`.
+    private static func exportPhotos(from context: ModelContext, into files: inout [String: Data]) throws -> [PhotoRecord] {
+        var rows: [PhotoRecord] = []
+        for photo in try context.fetch(FetchDescriptor<Photo>()).sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
+            var row = PhotoRecord(
+                id: photo.id,
+                takenAt: photo.takenAt,
+                latitude: photo.latitude,
+                longitude: photo.longitude,
+                entryID: photo.entry?.id,
+                videoDuration: photo.videoDuration,
+            )
+            if let image = photo.imageData {
+                let path = "photos/\(photo.id.uuidString).photo"
+                row.imageFile = path
+                files[path] = image
+            }
+            if let thumbnail = photo.thumbnailData {
+                let path = "photos/\(photo.id.uuidString).thumb"
+                row.thumbnailFile = path
+                files[path] = thumbnail
+            }
+            if let video = photo.videoData {
+                let path = "photos/\(photo.id.uuidString).video"
+                row.videoFile = path
+                files[path] = video
+            }
+            rows.append(row)
+        }
+        return rows
     }
 
     // MARK: - Helpers

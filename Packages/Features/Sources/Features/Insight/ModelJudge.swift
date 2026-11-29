@@ -105,7 +105,14 @@ enum ModelJudge {
             return place.name
         }
         let text = evidence.text.joined(separator: " ")
-        return text.range(of: wanted, options: .caseInsensitive) != nil ? wanted : nil
+        return text.range(of: wanted, options: .caseInsensitive) != nil ? readable(wanted) : nil
+    }
+
+    /// A name read off a ticket in capitals ("PERFECT DAYS") as a keepsake would write it
+    /// ("Perfect Days"). Names with any lower case are left as they are.
+    static func readable(_ name: String) -> String {
+        guard name.contains(where: \.isLetter), name == name.uppercased() else { return name }
+        return name.capitalized
     }
 
     /// The evidence written out for the model.

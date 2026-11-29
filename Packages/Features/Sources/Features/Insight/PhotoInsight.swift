@@ -165,16 +165,11 @@ final class PhotoInsight {
         stopRequested = false
     }
 
-    /// Photos taken since `date` that have a place, read with PhotoKit off the main thread.
-    /// `since` nil reads the whole library.
+    /// Photos and videos (#299) taken since `date` that have a place, read with PhotoKit off the
+    /// main thread. `since` nil reads the whole library.
     static func sightings(since date: Date?) async -> [PhotoSighting] {
         await Task.detached(priority: .utility) {
-            let options = PHFetchOptions()
-            if let date {
-                options.predicate = NSPredicate(format: "creationDate >= %@", date as NSDate)
-            }
-            options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
-            let assets = PHAsset.fetchAssets(with: .image, options: options)
+            let assets = LibraryAssets.fetch(since: date)
             var sightings: [PhotoSighting] = []
             assets.enumerateObjects { asset, _, _ in
                 guard let created = asset.creationDate, let location = asset.location else { return }

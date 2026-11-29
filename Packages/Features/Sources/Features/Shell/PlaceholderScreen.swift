@@ -37,6 +37,7 @@ struct SettingsScreen: View {
                         Label("Photo memories", systemImage: "photo.on.rectangle.angled")
                     }
                     .accessibilityIdentifier("photoMemoriesLink")
+                    StorageUseRow()
                 }
                 Section {
                     OnThisDayReminderToggle()

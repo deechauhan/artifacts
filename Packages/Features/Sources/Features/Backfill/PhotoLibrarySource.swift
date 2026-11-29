@@ -80,9 +80,8 @@ struct SystemPhotoLibrary: PhotoLibrarySource {
 
 /// Reads one page of the library. Not tied to the main actor: it can take a moment on a big library.
 private func readPhotoPage(from index: Int, limit: Int) -> PhotoPage {
-    let options = PHFetchOptions()
-    options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
-    let assets = PHAsset.fetchAssets(with: .image, options: options)
+    // Videos too (#299): where and when they were taken count for trips like a photo's.
+    let assets = LibraryAssets.fetch()
     let end = min(index + limit, assets.count)
     var sightings: [PhotoSighting] = []
     if index < end {

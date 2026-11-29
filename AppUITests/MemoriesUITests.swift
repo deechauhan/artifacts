@@ -4,7 +4,8 @@ import XCTest
 /// live and whether to look through the photos; after that it's the Journal's photo-memories
 /// icon. What's found appears in the Journal, one at a time, only while some are waiting. Uses
 /// the photos on the simulator: a BA boarding pass, an Odeon ticket and a street sign, all taken
-/// in London in the last month.
+/// in London in the last week, and a video of a BFI IMAX ticket. Put them on a simulator with
+/// `scripts/test-media/add-to-simulator.sh <udid>`.
 final class MemoriesUITests: UITestCase {
     /// Starts the scan from the sheet that opens by itself, and closes it.
     @MainActor
@@ -173,5 +174,46 @@ final class MemoriesUITests: UITestCase {
         app.navigationBars["British Airways"].buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Airlines"].waitForExistence(timeout: 10))
         attachScreenshot(of: app, named: "cover-on-the-card")
+    }
+
+    /// A video is a memory too (#299): the scan reads frames of the IMAX ticket video on the
+    /// simulator, and keeping it keeps the whole video, which plays on the film's page.
+    @MainActor
+    func testAVideoIsKeptWholeAndPlays() {
+        let app = launch(["-resetState", "-memories"])
+        answerHomeWithTheSuggestion(app)
+        startLooking(app)
+        let title = app.staticTexts["memoryTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 120))
+        for _ in 0 ..< 8 where !title.label.contains("Oppenheimer") {
+            app.buttons["memoryNotThis"].tap()
+            _ = title.waitForExistence(timeout: 10)
+        }
+        XCTAssertTrue(title.label.contains("Oppenheimer"), "The video wasn't offered: \(title.label)")
+        attachScreenshot(of: app, named: "memory-from-a-video")
+        app.buttons["memoryKeep"].tap()
+
+        openCollectionsAndWait(app)
+        openDrawer(app, "Films")
+        let card = labelled("Ticket stub, Oppenheimer", in: app, prefix: true)
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "The kept film isn't in Films")
+        let page = app.navigationBars["Oppenheimer"]
+        for _ in 0 ..< 3 where !page.exists {
+            card.tap()
+            _ = page.waitForExistence(timeout: 4)
+        }
+        XCTAssertTrue(page.exists, "The film's page didn't open")
+        let video = labelled("Video, ", in: app, prefix: true)
+        XCTAssertTrue(video.waitForExistence(timeout: 60), "The video wasn't kept")
+        attachScreenshot(of: app, named: "video-kept")
+        video.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["photoViewerVideo"].waitForExistence(timeout: 10),
+            "The video didn't open to play",
+        )
+        sleep(2)
+        attachScreenshot(of: app, named: "video-playing")
+        app.buttons["photoViewerClose"].tap()
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
     }
 }
