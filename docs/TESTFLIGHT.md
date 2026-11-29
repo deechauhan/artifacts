@@ -7,7 +7,9 @@ every merge to `main` (a patch bump) and when a milestone closes (see `release.y
 - **Version:** the release tag, e.g. `v0.1.4` → 0.1.4.
 - **Build number:** the workflow's run number, which only goes up.
 - **Signing:** Xcode's cloud-managed signing, authorised by an App Store Connect API key. No
-  certificate or provisioning profile is kept in the repo or in secrets.
+  certificate or provisioning profile is kept in the repo or in secrets. The archive is built
+  unsigned and only the export signs it, with the cloud-managed Apple Distribution certificate,
+  so a run makes no development certificate (#325).
 - **Testers:** builds can go to internal testers (anyone on your App Store Connect team) and to
   external testers, through the "External beta tester" group's public link. An external build
   needs Beta App Review the first time, and again only for some later builds: Apple decides. Its
@@ -52,6 +54,10 @@ ahead as before.
 - *No profiles for 'app.artifacts.Artifacts' were found* — step 2 is missing, or the key isn't
   Admin.
 - *Cloud signing permission error* — the key's access level; recreate it as Admin.
+- *Your account has reached the maximum number of certificates* — something signed with a
+  development certificate on a fresh runner (the archive used to, until #325). Revoke the
+  "Apple Development: Created via API" certificates you don't use on a Mac (Certificates, IDs &
+  Profiles → Certificates), then check the archive step still has `CODE_SIGNING_ALLOWED=NO`.
 - *The bundle version must be higher* — someone uploaded a build by hand with a larger build
   number. Re-run the workflow until the run number is past it, or upload again by hand.
 - *Missing export compliance* — `ITSAppUsesNonExemptEncryption` is set to `NO` in `project.yml`
