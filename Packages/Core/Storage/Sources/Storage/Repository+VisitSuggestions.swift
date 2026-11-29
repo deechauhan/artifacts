@@ -183,12 +183,31 @@ public extension Repository {
     ///
     /// - Returns: the city's entry, or nil when `name` is empty or there's no Cities collection.
     @discardableResult
-    func addCity(_ name: String, for visit: VisitCluster, in trip: Trip? = nil, calendar: Calendar = .current) throws -> Entry? {
-        try addCity(name, at: visit.centre, countryCode: visit.countryCode, on: visit.start, in: trip, calendar: calendar)
+    func addCity(
+        _ name: String,
+        for visit: VisitCluster,
+        in trip: Trip? = nil,
+        stampsCountry: Bool = true,
+        calendar: Calendar = .current,
+    ) throws -> Entry? {
+        try addCity(
+            name, at: visit.centre, countryCode: visit.countryCode, on: visit.start, in: trip,
+            stampsCountry: stampsCountry, calendar: calendar,
+        )
+    }
+
+    /// A trip for a visit whose country isn't stamped (#315): one in the country you live in,
+    /// named for its city when known.
+    func tripWithoutStamp(for visit: VisitCluster, named city: String?) -> Trip {
+        let name = city ?? visit.countryName ?? "A trip"
+        let trip = Trip(name: name, start: visit.start, end: max(visit.start, visit.end))
+        context.insert(trip)
+        return trip
     }
 
     /// Adds the city at `point` to the Cities drawer, with an entry on `date` (#277, #309): for a
-    /// trip, or for a café or film kept from your photos there.
+    /// trip, or for a café or film kept from your photos there. Its country is stamped too, as for
+    /// any place, unless `stampsCountry` is false (the country you live in, #315).
     @discardableResult
     func addCity(
         _ name: String,
@@ -196,6 +215,7 @@ public extension Repository {
         countryCode: String?,
         on date: Date,
         in trip: Trip? = nil,
+        stampsCountry: Bool = true,
         calendar: Calendar = .current,
     ) throws -> Entry? {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -209,9 +229,19 @@ public extension Repository {
             item.longitude = point.longitude
         }
         let entry = (item.entries ?? []).first { calendar.isDate($0.date, inSameDayAs: date) }
-            ?? addEntry(to: item, date: date)
+            ?? (stampsCountry ? addEntry(to: item, date: date) : unstampedEntry(for: item, on: date))
         entry.trip = trip ?? entry.trip
         try save()
+        return entry
+    }
+}
+
+extension Repository {
+    /// An entry that doesn't stamp its item's country (`addEntry` does).
+    private func unstampedEntry(for item: Item, on date: Date) -> Entry {
+        let entry = Entry(date: date)
+        context.insert(entry)
+        entry.item = item
         return entry
     }
 }

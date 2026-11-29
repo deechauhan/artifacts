@@ -71,6 +71,11 @@ final class MemoriesModel {
         backfill
     }
 
+    /// Where you live, for leaving home out of what's kept (#315).
+    var homeGround: MemoryPlaces.HomeGround {
+        MemoryPlaces.HomeGround(history: home, base: home.current.flatMap { HomeBase.centre(of: visits, in: $0.countryCode) })
+    }
+
     /// Every trip in your photos and why each is or isn't waiting in the Journal (#309): the same
     /// trips the Journal offers from.
     func trips(repository: Repository) -> [(trip: VisitCluster, standing: VisitStanding)] {
@@ -157,7 +162,7 @@ final class MemoriesModel {
             phase = granted == .authorized || granted == .limited ? .allowed : .denied
         }
         guard phase == .allowed else { return }
-        await scanner.placeKeptMemories(repository: repository)
+        await scanner.placeKeptMemories(home: homeGround, repository: repository)
         async let found: Void = findTrips(repository: repository)
         if !scanner.isRunning, scanner.phase != .finished || scanner.state.finishedAt == nil || catchUpDue {
             await scanner.run()
@@ -185,8 +190,12 @@ final class MemoriesModel {
     func keep(_ memory: Memory, named name: String? = nil, city: String? = nil, repository: Repository) {
         switch memory {
         case let .trip(visit):
-            let entry = try? repository.acceptVisit(visit)
-            let cityEntry = city.flatMap { try? repository.addCity($0, for: visit, in: entry?.trip) }
+            // A trip within the country you live in (far from home) is a trip, but the country
+            // isn't stamped: you live there (#315).
+            let inHomeCountry = homeGround.isHomeCountry(visit.countryCode, on: visit.start)
+            let entry = inHomeCountry ? nil : try? repository.acceptVisit(visit)
+            let trip = entry?.trip ?? (inHomeCountry ? repository.tripWithoutStamp(for: visit, named: city) : nil)
+            let cityEntry = city.flatMap { try? repository.addCity($0, for: visit, in: trip, stampsCountry: !inHomeCountry) }
             markHandled(visit, repository: repository)
             // The photos go on the most specific entry: the city's, else the country's.
             if let target = cityEntry ?? entry {
@@ -198,7 +207,7 @@ final class MemoriesModel {
         case let .moment(finding):
             let trimmed = (name ?? finding.verdict?.name ?? "").trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty else { return }
-            scanner.keep(finding, named: trimmed, repository: repository)
+            scanner.keep(finding, named: trimmed, home: homeGround, repository: repository)
         }
     }
 

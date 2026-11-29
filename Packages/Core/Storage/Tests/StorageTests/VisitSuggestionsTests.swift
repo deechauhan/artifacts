@@ -194,4 +194,25 @@ struct VisitSuggestionsTests {
         let trips = repository.trips(from: visits, handled: all, calendar: utc)
         #expect(trips.map(\.standing) == [.dealtWith])
     }
+
+    /// A city in the country you live in doesn't stamp it (#315), and its trip has no stamp.
+    @Test func aCityAtHomeDoesntStampTheCountry() throws {
+        let edinburgh = GeoPoint(longitude: -3.19, latitude: 55.95)
+        let entry = try #require(try repository.addCity(
+            "Edinburgh",
+            at: edinburgh,
+            countryCode: "GB",
+            on: date(3, 1),
+            stampsCountry: false,
+        ))
+        #expect(entry.item?.name == "Edinburgh")
+        let countries = try repository.collections(includeHidden: true).first { $0.kind == .countries }
+        #expect(countries?.items?.contains { $0.countryCode == "GB" } != true)
+        let trip = repository.tripWithoutStamp(
+            for: visit("ed", country: "GB", from: date(3, 1), to: date(3, 3)),
+            named: "Edinburgh",
+        )
+        #expect(trip.name == "Edinburgh")
+        #expect(trip.end == date(3, 3))
+    }
 }
