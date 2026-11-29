@@ -35,13 +35,18 @@ struct BackupBundleTests {
         let photo = Photo(imageData: Data([1, 2, 3, 4]), thumbnailData: Data([9, 8]), takenAt: .now)
         photo.latitude = 35.0
         photo.longitude = 139.0
-        for model in [trip, tag, person, photo] as [any PersistentModel] {
+        // And a video (#299): its poster is the image.
+        let video = Photo(imageData: Data([5, 6]), thumbnailData: Data([7]), takenAt: .now)
+        video.videoData = Data([0, 0, 0, 24, 102, 116, 121, 112])
+        video.videoDuration = 12.5
+        for model in [trip, tag, person, photo, video] as [any PersistentModel] {
             context.insert(model)
         }
         entry.trip = trip
         entry.tags = [tag]
         entry.people = [person]
         photo.entry = entry
+        video.entry = entry
         try context.save()
         return container
     }
@@ -62,17 +67,29 @@ struct BackupBundleTests {
         let files = try BackupBundle.export(from: container.mainContext)
         let manifest = try manifest(of: files)
         #expect(manifest.formatVersion == BackupBundle.formatVersion)
-        #expect(manifest.schemaVersion == "1.0.0")
-        #expect(manifest.counts.photos == 1)
+        #expect(manifest.schemaVersion == "2.0.0")
+        #expect(manifest.counts.photos == 2)
         #expect(manifest.counts.tags == 1)
         #expect(manifest.counts.people == 1)
         #expect(manifest.counts.trips == 1)
         #expect(manifest.counts.collections >= 3)
         #expect(manifest.counts.entries >= 1)
         #expect(files[BackupBundle.dataPath] != nil)
-        #expect(files.keys.filter { $0.hasPrefix("photos/") }.count == 2)
+        #expect(files.keys.filter { $0.hasPrefix("photos/") }.count == 5)
         // Every file but the manifest is listed with its checksum.
         #expect(Set(manifest.files.keys) == Set(files.keys).subtracting([BackupBundle.manifestPath]))
+    }
+
+    @Test func videosGoAndComeBack() throws {
+        let original = try populatedStore()
+        let files = try BackupBundle.export(from: original.mainContext)
+        #expect(files.keys.contains { $0.hasSuffix(".video") })
+        let restored = try ArtifactsStore.makeContainer(.inMemory)
+        _ = try BackupBundle.importFiles(files, into: restored.mainContext)
+        let videos = try restored.mainContext.fetch(FetchDescriptor<Photo>()).filter(\.isVideo)
+        #expect(videos.count == 1)
+        #expect(videos.first?.videoDuration == 12.5)
+        #expect(videos.first?.imageData == Data([5, 6]))
     }
 
     @Test func exportThenWipeThenImportGivesIdenticalData() throws {
@@ -114,7 +131,7 @@ struct BackupBundleTests {
         #expect(entry.tags?.map(\.name) == ["rainy day"])
         #expect(entry.people?.map(\.name) == ["Ana"])
         #expect(entry.extraJSON == Data(#"{"Seat":"F12"}"#.utf8))
-        let photo = try #require(entry.photos?.first)
+        let photo = try #require(entry.photos?.first { !$0.isVideo })
         #expect(photo.imageData == Data([1, 2, 3, 4]))
         #expect(photo.thumbnailData == Data([9, 8]))
         #expect(photo.latitude == 35.0)
@@ -195,7 +212,7 @@ struct BackupBundleTests {
         #expect(read == files)
         let restored = try ArtifactsStore.makeContainer(.inMemory)
         try BackupBundle.importFiles(read, into: restored.mainContext)
-        #expect(try restored.mainContext.fetch(FetchDescriptor<Photo>()).count == 1)
+        #expect(try restored.mainContext.fetch(FetchDescriptor<Photo>()).count == 2)
     }
 
     @Test func aPreviewSaysWhatARestoreWouldAddWithoutChangingAnything() throws {

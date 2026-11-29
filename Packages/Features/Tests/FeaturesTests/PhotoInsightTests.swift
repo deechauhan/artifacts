@@ -151,6 +151,11 @@ struct ModelJudgeTests {
 
     @Test func aMadeUpNameIsDropped() throws {
         #expect(ModelJudge.grounded("Blue Bottle", in: evidence) == nil)
+        // Capitals off a ticket read as a name would (#299).
+        #expect(ModelJudge.readable("OPPENHEIMER") == "Oppenheimer")
+        #expect(ModelJudge.readable("PERFECT DAYS") == "Perfect Days")
+        #expect(ModelJudge.readable("McDonald's") == "McDonald's")
+        #expect(ModelJudge.readable("2046") == "2046")
         let verdict = ModelJudge.Verdict(keepsake: .cafe, name: "Blue Bottle", reason: "A latte")
         let guess = try #require(ModelJudge.guess(from: verdict, evidence: evidence))
         #expect(guess.kind == .cafes)

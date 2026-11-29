@@ -233,6 +233,8 @@ extension BackupBundle {
                 photo.id = row.id
                 photo.latitude = row.latitude
                 photo.longitude = row.longitude
+                photo.videoData = try row.videoFile.map(contents)
+                photo.videoDuration = row.videoDuration
                 context.insert(photo)
                 photos.append((row, photo))
             }

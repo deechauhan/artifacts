@@ -69,7 +69,12 @@ struct EntryPhotosField: View {
                 .contentShape(Rectangle())
                 // Tap to see it full size (#298).
                 .onTapGesture { view(thumbnail) }
-                .accessibilityLabel("Photo")
+                .overlay(alignment: .bottomLeading) {
+                    if let duration = thumbnail.videoDuration {
+                        VideoBadge(duration: duration)
+                    }
+                }
+                .accessibilityLabel(thumbnail.videoDuration == nil ? "Photo" : "Video")
                 .accessibilityAddTraits([.isImage, .isButton])
                 .accessibilityHint("Opens it full size")
                 .accessibilityAction { view(thumbnail) }
@@ -117,6 +122,9 @@ struct PhotoThumbnail: Identifiable {
     var takenAt: Date?
     /// The full-size copy, for the viewer; nil shows the thumbnail.
     var full: (@MainActor () -> Data?)?
+    /// For a video (#299): its length, and the video, for the viewer.
+    var videoDuration: Double?
+    var video: (@MainActor () -> Data?)?
 
     var image: Image {
         #if canImport(UIKit)

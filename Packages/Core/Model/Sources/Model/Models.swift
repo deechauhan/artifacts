@@ -105,7 +105,8 @@ public final class Entry {
     }
 }
 
-/// A downscaled photo stored in the app (not a Photos library reference).
+/// A downscaled photo stored in the app (not a Photos library reference). Or a video (#299):
+/// then `videoData` holds the whole video, and the image and thumbnail are its poster frame.
 @Model
 public final class Photo {
     public var id: UUID = UUID()
@@ -117,6 +118,16 @@ public final class Photo {
     public var latitude: Double?
     public var longitude: Double?
     public var entry: Entry?
+    /// The whole video, re-encoded at a sensible size (SchemaV2).
+    @Attribute(.externalStorage)
+    public var videoData: Data?
+    /// How long the video runs, in seconds. Set for every video, so it also says whether this is
+    /// one without loading the video itself.
+    public var videoDuration: Double?
+
+    public var isVideo: Bool {
+        videoDuration != nil
+    }
 
     public init(imageData: Data? = nil, thumbnailData: Data? = nil, takenAt: Date? = nil) {
         self.imageData = imageData

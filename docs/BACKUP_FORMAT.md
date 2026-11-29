@@ -10,7 +10,8 @@ Artifacts backup/
 ├── data.json
 └── photos/
     ├── <photo id>.photo
-    └── <photo id>.thumb
+    ├── <photo id>.thumb
+    └── <photo id>.video   (videos only)
 ```
 
 ## `manifest.json`
@@ -36,7 +37,8 @@ One flat table per kind of row, linked by ids (UUIDs):
 - `items`: `id`, `name`, `externalRef`, `latitude`, `longitude`, `countryCode`, `metadataJSON`,
   `rankScore`, `createdAt`, `collectionID`
 - `entries`: `id`, `date`, `rating`, `notes`, `extraJSON`, `itemID`, `tripID`, `tagIDs`, `personIDs`
-- `photos`: `id`, `takenAt`, `latitude`, `longitude`, `entryID`, `imageFile`, `thumbnailFile`
+- `photos`: `id`, `takenAt`, `latitude`, `longitude`, `entryID`, `imageFile`, `thumbnailFile`,
+  and for a video `videoFile` and `videoDuration` (seconds)
 - `trips`: `id`, `name`, `start`, `end`
 - `tags` and `people`: `id`, `name`
 
@@ -58,7 +60,9 @@ Notes:
 Each photo's pictures, exactly as the app holds them (HEIC or JPEG), named for the photo's id:
 `<id>.photo` is the downscaled copy and `<id>.thumb` the thumbnail. A photo record names its files in
 `imageFile` and `thumbnailFile` (paths relative to the bundle); a photo with no such copy leaves the
-key out.
+key out. A video (#299, schema 2.0.0) also has `<id>.video`, the whole video as the app keeps it
+(HEVC, at most 1080p), named in `videoFile`; its `.photo` and `.thumb` are its poster frame. A reader
+that doesn't know `videoFile` restores the poster as a photo.
 
 ## Restoring
 

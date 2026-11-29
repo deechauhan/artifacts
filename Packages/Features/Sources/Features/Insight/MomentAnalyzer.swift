@@ -25,11 +25,13 @@ struct MomentAnalyzer {
         var evidence = MomentEvidence()
         var readAny = false
         for id in moment.samples() {
-            guard let image = await PhotoReader.image(id: id) else { continue }
-            readAny = true
-            let read = await PhotoReader.read(image)
-            evidence.labels.merge(read.labels) { max($0, $1) }
-            evidence.text += read.text
+            // A photo is one picture; a video, a few frames of it (#299).
+            for image in await PhotoReader.pictures(id: id) {
+                readAny = true
+                let read = await PhotoReader.read(image)
+                evidence.labels.merge(read.labels) { max($0, $1) }
+                evidence.text += read.text
+            }
         }
         guard readAny else { return Analysis(outcome: .offPhone) }
 

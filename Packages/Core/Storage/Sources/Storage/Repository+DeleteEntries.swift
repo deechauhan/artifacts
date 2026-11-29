@@ -13,6 +13,9 @@ public struct DeletedEntry: Sendable, Equatable, Identifiable {
         public let takenAt: Date?
         public let latitude: Double?
         public let longitude: Double?
+        /// A video's own data and length (#299), so Undo brings it back as a video.
+        public var videoData: Data?
+        public var videoDuration: Double?
     }
 
     public let id: UUID
@@ -48,6 +51,8 @@ public struct DeletedEntry: Sendable, Equatable, Identifiable {
                 takenAt: photo.takenAt,
                 latitude: photo.latitude,
                 longitude: photo.longitude,
+                videoData: photo.videoData,
+                videoDuration: photo.videoDuration,
             )
         }
     }
@@ -91,6 +96,8 @@ public extension Repository {
             photo.id = kept.id
             photo.latitude = kept.latitude
             photo.longitude = kept.longitude
+            photo.videoData = kept.videoData
+            photo.videoDuration = kept.videoDuration
             context.insert(photo)
             photo.entry = entry
         }

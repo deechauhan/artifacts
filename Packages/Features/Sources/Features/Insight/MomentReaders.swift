@@ -25,6 +25,17 @@ enum PhotoReader {
         return (labels, text)
     }
 
+    /// What there is to read of the photo or video with this id: the photo, or a few frames of
+    /// the video (#299). Nothing if it's only in iCloud.
+    static func pictures(id: String) async -> [CGImage] {
+        #if os(iOS)
+            if LibraryAssets.isVideo(id: id) {
+                return await LibraryVideo.frames(id: id)
+            }
+        #endif
+        return await image(id: id).map { [$0] } ?? []
+    }
+
     /// The photo with this id, about `side` points on its long side, if it's on the phone (photos
     /// only in iCloud are skipped: the scan never downloads).
     static func image(id: String, side: CGFloat = 1024) async -> CGImage? {

@@ -63,6 +63,9 @@ struct PhotoRecord: Codable, Equatable {
     /// Paths relative to the bundle, e.g. `photos/<id>.photo`; nil when the photo has no such copy.
     var imageFile: String?
     var thumbnailFile: String?
+    /// A video's file (#299), `photos/<id>.video`; the image and thumbnail are then its poster.
+    var videoFile: String?
+    var videoDuration: Double?
 }
 
 struct TripRecord: Codable, Equatable {

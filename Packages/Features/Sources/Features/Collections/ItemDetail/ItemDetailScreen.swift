@@ -271,7 +271,7 @@ private struct EntryRow: View {
             parts.append("with \(people.formatted(.list(type: .and)))")
         }
         if let photos = entry.photos, !photos.isEmpty {
-            parts.append(photos.count == 1 ? "1 photo" : "\(photos.count) photos")
+            parts.append(VideoText.count(photos: photos.count { !$0.isVideo }, videos: photos.count(where: \.isVideo)))
         }
         return parts.joined(separator: " · ")
     }
@@ -329,6 +329,11 @@ private struct PhotoStrip: View {
                             .accessibilityAddTraits(.isButton)
                             .accessibilityHint("Opens it full size")
                             .accessibilityAction { open(photo) }
+                            .overlay(alignment: .bottomLeading) {
+                                if let duration = photo.videoDuration {
+                                    VideoBadge(duration: duration)
+                                }
+                            }
                             .overlay(alignment: .topLeading) {
                                 if photo.id == coverID {
                                     Image(systemName: "pin.fill")
@@ -354,6 +359,9 @@ private struct PhotoStrip: View {
     }
 
     private static func label(for photo: Photo) -> String {
+        if photo.isVideo {
+            return VideoText.label(duration: photo.videoDuration, takenAt: photo.takenAt)
+        }
         guard let takenAt = photo.takenAt else { return "Photo" }
         return "Photo, \(takenAt.formatted(date: .abbreviated, time: .omitted))"
     }
