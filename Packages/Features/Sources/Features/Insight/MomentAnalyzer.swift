@@ -9,7 +9,8 @@ struct MomentAnalyzer {
     enum Outcome {
         case finding(InsightFinding)
         case nothing
-        /// None of its photos is on the phone (they're only in iCloud).
+        /// None of its photos could be read: not on the phone, no preview, and not downloadable
+        /// now. Looked at again next time.
         case offPhone
     }
 
@@ -17,25 +18,31 @@ struct MomentAnalyzer {
         var outcome: Outcome
         var askedMaps = false
         var askedModel = false
+        /// Read from iCloud (#306): a downloaded copy or the phone's preview.
+        var fromICloud = false
     }
 
     private var places = PlaceCache()
+    /// Whether photos kept only in iCloud may be downloaded to read (#306).
+    var downloads = false
 
     mutating func analyze(_ moment: PhotoMoment) async -> Analysis {
         var evidence = MomentEvidence()
         var readAny = false
+        var fromICloud = false
         for id in moment.samples() {
             // A photo is one picture; a video, a few frames of it (#299).
-            for image in await PhotoReader.pictures(id: id) {
+            for picture in await PhotoReader.pictures(id: id, download: downloads) {
                 readAny = true
-                let read = await PhotoReader.read(image)
+                fromICloud = fromICloud || picture.source != .onPhone
+                let read = await PhotoReader.read(picture.image)
                 evidence.labels.merge(read.labels) { max($0, $1) }
                 evidence.text += read.text
             }
         }
         guard readAny else { return Analysis(outcome: .offPhone) }
 
-        var result = Analysis(outcome: .nothing)
+        var result = Analysis(outcome: .nothing, fromICloud: fromICloud)
         let worthAsking = MomentClassifier.wantsPlaces(evidence)
         if worthAsking {
             if let cached = places[moment.centre] {

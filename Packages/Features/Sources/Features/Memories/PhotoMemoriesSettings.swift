@@ -7,6 +7,7 @@ import SwiftUI
 struct PhotoMemoriesSettings: View {
     @State private var scanner = MemoryScanner.shared
     @State private var isConfirmingReset = false
+    @AppStorage(CloudPhotos.downloadsKey) private var downloadsFromICloud = true
 
     var body: some View {
         List {
@@ -31,10 +32,30 @@ struct PhotoMemoriesSettings: View {
                         .accessibilityIdentifier("settingsScanResume")
                 }
                 LabeledContent("Memories waiting", value: "\(scanner.pending.count)")
+                LabeledContent("Read from iCloud", value: "\(scanner.state.fromICloud ?? 0)")
+                    .accessibilityIdentifier("scanFromICloud")
+                if let unreadable = scanner.state.unreadable, !unreadable.isEmpty {
+                    LabeledContent("Not read yet", value: "\(unreadable.count)")
+                }
                 Button("Start over", systemImage: "arrow.counterclockwise", role: .destructive) {
                     isConfirmingReset = true
                 }
                 .accessibilityIdentifier("settingsScanReset")
+            }
+            Section {
+                Toggle("Download from iCloud", isOn: $downloadsFromICloud)
+                    .accessibilityIdentifier("iCloudDownloadsToggle")
+            } header: {
+                Text("Photos kept in iCloud")
+            } footer: {
+                Text(
+                    """
+                    Photos and videos Photos keeps in iCloud to save space (the ones that look blurred \
+                    until opened) are looked at too. With this on, a medium-size copy is downloaded from \
+                    your iCloud, on Wi-Fi only; with it off, the small preview on your phone is used. \
+                    Either way, nothing goes anywhere else.
+                    """,
+                )
             }
             Section {
                 NavigationLink {

@@ -26,43 +26,84 @@ enum PhotoReader {
     }
 
     /// What there is to read of the photo or video with this id: the photo, or a few frames of
-    /// the video (#299). Nothing if it's only in iCloud.
-    static func pictures(id: String) async -> [CGImage] {
+    /// the video (#299). One kept only in iCloud (#306) is read from a copy downloaded from iCloud
+    /// when `download`, else from the small preview Photos keeps on the phone; a video there, from
+    /// its still frame.
+    static func pictures(id: String, download: Bool = false) async -> [Picture] {
         #if os(iOS)
             if LibraryAssets.isVideo(id: id) {
-                return await LibraryVideo.frames(id: id)
+                let frames = await LibraryVideo.frames(id: id)
+                if !frames.isEmpty {
+                    return frames.map { Picture(image: $0, source: .onPhone) }
+                }
             }
         #endif
-        return await image(id: id).map { [$0] } ?? []
+        return await image(id: id, download: download).map { [$0] } ?? []
     }
 
-    /// The photo with this id, about `side` points on its long side, if it's on the phone (photos
-    /// only in iCloud are skipped: the scan never downloads).
-    static func image(id: String, side: CGFloat = 1024) async -> CGImage? {
+    /// The photo (or a video's still frame) with this id, about `side` pixels on its long side:
+    /// the copy on the phone; else, if `download`, one fetched from iCloud at that size (not the
+    /// original); else the small preview Photos keeps even when the photo is in iCloud.
+    static func image(id: String, side: CGFloat = 1024, download: Bool = false) async -> Picture? {
         #if os(iOS)
             await Task.detached(priority: .utility) {
-                let assets = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil)
-                guard let asset = assets.firstObject else { return nil }
-                let options = PHImageRequestOptions()
-                options.isSynchronous = true
-                options.deliveryMode = .highQualityFormat
-                options.resizeMode = .fast
-                options.isNetworkAccessAllowed = false
-                let box = ImageBox()
-                PHImageManager.default().requestImage(
-                    for: asset,
-                    targetSize: CGSize(width: side, height: side),
-                    contentMode: .aspectFit,
-                    options: options,
-                ) { image, _ in
-                    box.image = image?.cgImage
+                guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { return nil }
+                if let image = request(asset, side: side, mode: .highQualityFormat, network: false) {
+                    return Picture(image: image, source: .onPhone)
                 }
-                return box.image
+                if download, let image = request(asset, side: side, mode: .highQualityFormat, network: true) {
+                    return Picture(image: image, source: .downloaded)
+                }
+                if let image = request(asset, side: side, mode: .fastFormat, network: false) {
+                    return Picture(image: image, source: .preview)
+                }
+                return nil
             }.value
         #else
             nil
         #endif
     }
+
+    #if os(iOS)
+        /// One picture of `asset`, on this thread.
+        private static func request(
+            _ asset: PHAsset,
+            side: CGFloat,
+            mode: PHImageRequestOptionsDeliveryMode,
+            network: Bool,
+        ) -> CGImage? {
+            let options = PHImageRequestOptions()
+            options.isSynchronous = true
+            options.deliveryMode = mode
+            options.resizeMode = .fast
+            options.isNetworkAccessAllowed = network
+            let box = ImageBox()
+            PHImageManager.default().requestImage(
+                for: asset,
+                targetSize: CGSize(width: side, height: side),
+                contentMode: .aspectFit,
+                options: options,
+            ) { image, _ in
+                box.image = image?.cgImage
+            }
+            return box.image
+        }
+    #endif
+}
+
+/// A picture to read, and where it came from (#306).
+struct Picture: @unchecked Sendable {
+    enum Source: Sendable {
+        /// The photo itself, on the phone.
+        case onPhone
+        /// A copy downloaded from iCloud.
+        case downloaded
+        /// The small preview Photos keeps on the phone.
+        case preview
+    }
+
+    let image: CGImage
+    let source: Source
 }
 
 /// A holder for what the photo library hands back inside its callback.
