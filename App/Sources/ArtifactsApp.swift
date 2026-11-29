@@ -33,6 +33,8 @@ struct ArtifactsApp: App {
             UserDefaults.standard.removeObject(forKey: "atlas.theme")
             AppLockDefaults.reset()
             HomeStore().reset()
+            // Trips kept or turned down in an earlier run would hide them from this one.
+            VisitDecisions().reset()
             PhotoMemories.reset()
         }
         do {

@@ -243,5 +243,25 @@ final class MemoriesUITests: UITestCase {
         let kept = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'already kept'")).firstMatch
         XCTAssertTrue(kept.waitForExistence(timeout: 20), "Adding the trip didn't keep it")
         attachScreenshot(of: app, named: "places-trip-added")
+
+        // On the Atlas map, the trip's city is pinned with its own photos (#50).
+        // Back through the country and the list to the sheet, and close it.
+        let done = app.buttons["memoriesDone"].firstMatch
+        for _ in 0 ..< 3 where !done.exists {
+            app.navigationBars.buttons.firstMatch.tap()
+            _ = done.waitForExistence(timeout: 2)
+        }
+        done.tap()
+        app.tabBars.buttons["Atlas"].tap()
+        let style = app.buttons["atlasStyleMenu"]
+        XCTAssertTrue(style.waitForExistence(timeout: 10))
+        style.tap()
+        app.buttons["Map"].tap()
+        let pinned = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'atlasCluster' OR identifier == 'atlasPin'"),
+        ).firstMatch
+        XCTAssertTrue(pinned.waitForExistence(timeout: 15), "The kept trip isn't on the map")
+        sleep(2)
+        attachScreenshot(of: app, named: "atlas-photo-stack")
     }
 }
