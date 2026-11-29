@@ -158,6 +158,14 @@ struct AtlasPinTests {
         #expect(zoomedIn.map { $0.places[0].name }.sorted() == ["Monmouth", "Prufrock"])
     }
 
+    /// A photo stack fans out behind a straight front picture (#50).
+    @Test func aStackFansBehindAStraightFrontPicture() {
+        #expect(AtlasThumbnails.fan(count: 1) == [0])
+        #expect(AtlasThumbnails.fan(count: 2) == [-6, 0])
+        #expect(AtlasThumbnails.fan(count: 3) == [-6, 6, 0])
+        #expect(AtlasThumbnails.fan(count: 0).isEmpty)
+    }
+
     @Test func tappingABubbleZoomsToShowAllOfIt() throws {
         let cafes = cafes()
         let places = AtlasLogic.places(items: [place("A", at: 51.5, -0.1, in: cafes), place("B", at: 51.6, -0.3, in: cafes)])

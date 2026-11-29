@@ -157,11 +157,9 @@ struct AtlasScreen: View {
                         Button {
                             open(cluster)
                         } label: {
-                            if cluster.isSingle {
-                                AtlasPinView(place: cluster.places[0])
-                            } else {
-                                AtlasClusterView(cluster: cluster)
-                            }
+                            // Your own photos, fanned; the collection's icon or a numbered
+                            // bubble where there are none (#50).
+                            AtlasPhotoStack(cluster: cluster)
                         }
                         .buttonStyle(.plain)
                     }
