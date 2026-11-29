@@ -196,7 +196,10 @@ struct EntryDetailsSheet: View {
         _ = photoChanges
         guard let entry = repository.entry(id: entryID) else { return [] }
         return repository.photos(of: entry).compactMap { photo in
-            photo.thumbnailData.map { PhotoThumbnail(id: photo.id.uuidString, data: $0) }
+            photo.thumbnailData.map { data in
+                let viewable = ViewablePhoto(photo)
+                return PhotoThumbnail(id: photo.id.uuidString, data: data, takenAt: photo.takenAt, full: viewable.full)
+            }
         }
     }
 

@@ -24,6 +24,9 @@ struct ItemDetailScreen: View {
     @State private var undo: DeletedEntry?
     /// Bumped on every delete, for the tear haptic.
     @State private var deletions = 0
+    /// The photos open full size, from which (#298).
+    @State private var viewing: PhotoViewerRequest?
+    @Namespace private var photoNamespace
 
     /// How long "Undo" stays up (longer with VoiceOver, to reach it).
     private var undoWindow: Duration {
@@ -45,6 +48,20 @@ struct ItemDetailScreen: View {
 
     private var photos: [Photo] {
         item.entriesNewestFirst.flatMap { repository.photos(of: $0) }
+    }
+
+    private var coverID: String? {
+        repository.coverPhoto(of: item)?.id.uuidString
+    }
+
+    /// Opens the thing's photos full size, at `photo`.
+    private func view(_ photos: [Photo], from photo: Photo) {
+        viewing = PhotoViewerRequest(photos: photos.map(ViewablePhoto.init), start: photo.id.uuidString)
+    }
+
+    private func viewCover() {
+        guard let cover = repository.coverPhoto(of: item) else { return }
+        view(photos, from: cover)
     }
 
     var body: some View {
@@ -95,6 +112,10 @@ struct ItemDetailScreen: View {
                         .overlay(alignment: .bottomTrailing) {
                             // Hanging below the keepsake, so it doesn't hide what's on it.
                             CoverPolaroid(item: item, side: 84)
+                                .photoViewerSource(id: coverID ?? "", in: photoNamespace)
+                                .contentShape(Rectangle())
+                                .onTapGesture { viewCover() }
+                                .accessibilityAction(named: "Open the cover full size") { viewCover() }
                                 .offset(x: -Spacing.small, y: 56)
                         }
                     header(collection)
@@ -104,9 +125,10 @@ struct ItemDetailScreen: View {
                         photos: photos,
                         coverID: repository.coverPhoto(of: item)?.id,
                         chosen: item.chosenCoverID != nil,
-                    ) { photo in
-                        try? repository.setCover(photo, for: item)
-                    }
+                        namespace: photoNamespace,
+                        open: { view(photos, from: $0) },
+                        setCover: { try? repository.setCover($0, for: item) },
+                    )
                 }
                 ForEach(item.entriesNewestFirst) { entry in
                     entryRow(entry)
@@ -119,6 +141,7 @@ struct ItemDetailScreen: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Palette.background.color)
+        .photoViewer($viewing, zoomingFrom: photoNamespace)
         .navigationTitle(item.name)
         .navigationBarTitleDisplayModeInline()
         .accessibilityIdentifier("itemDetail")
@@ -277,12 +300,15 @@ private struct EntryRow: View {
     }
 }
 
-/// Every photo of the thing, newest entry first.
+/// Every photo of the thing, newest entry first. Tap one to see it full size (#298); press and
+/// hold to make it the cover.
 private struct PhotoStrip: View {
     let photos: [Photo]
     /// The photo that's the cover now, and whether it was chosen (else it's just the newest).
     let coverID: UUID?
     let chosen: Bool
+    let namespace: Namespace.ID
+    let open: (Photo) -> Void
     /// Chooses a photo as the cover; nil goes back to the newest.
     let setCover: (Photo?) -> Void
 
@@ -296,7 +322,13 @@ private struct PhotoStrip: View {
                             .scaledToFill()
                             .frame(width: 96, height: 96)
                             .clipShape(RoundedRectangle(cornerRadius: Radius.small))
+                            .photoViewerSource(id: photo.id.uuidString, in: namespace)
+                            .contentShape(Rectangle())
+                            .onTapGesture { open(photo) }
                             .accessibilityLabel(Self.label(for: photo) + (photo.id == coverID ? ", the cover" : ""))
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityHint("Opens it full size")
+                            .accessibilityAction { open(photo) }
                             .overlay(alignment: .topLeading) {
                                 if photo.id == coverID {
                                     Image(systemName: "pin.fill")

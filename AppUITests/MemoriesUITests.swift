@@ -125,6 +125,16 @@ final class MemoriesUITests: UITestCase {
         let photo = labelled("Photo, ", in: app, prefix: true)
         XCTAssertTrue(photo.waitForExistence(timeout: 5))
         XCTAssertTrue(photo.label.hasSuffix(", the cover"), photo.label)
+
+        // Tapping it opens it full size (#298), and the close button brings the page back.
+        photo.tap()
+        let viewer = app.descendants(matching: .any)["photoViewerImage"]
+        XCTAssertTrue(viewer.waitForExistence(timeout: 5), "The photo didn't open full size")
+        viewer.doubleTap()
+        attachScreenshot(of: app, named: "photo-full-size-zoomed")
+        viewer.doubleTap()
+        app.buttons["photoViewerClose"].tap()
+        XCTAssertTrue(page.waitForExistence(timeout: 5), "Closing the photo didn't go back to the page")
         photo.press(forDuration: 1.0)
         let choose = app.buttons["Use as the cover"]
         XCTAssertTrue(choose.waitForExistence(timeout: 5), "No way to choose a cover")
