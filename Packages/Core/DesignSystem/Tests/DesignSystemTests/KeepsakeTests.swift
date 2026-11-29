@@ -142,3 +142,24 @@ struct SealTests {
         #expect(SealButton.holdDuration == 0.6)
     }
 }
+
+/// The paper grain tile (#155): built once, the size CONCEPT §3 asks for, the old dot density.
+struct PaperGrainTests {
+    @Test func theTileIs128PointsAtTwiceThePixels() throws {
+        let tile = try #require(PaperGrain.tile)
+        #expect(tile.width == 256)
+        #expect(tile.height == 256)
+        #expect(PaperGrain.dotCount == 182)
+    }
+
+    @Test func eachKeepsakeStartsTheTileSomewhereOfItsOwnWithinOneTile() {
+        let first = PaperGrain.origin(for: "entry-1")
+        let second = PaperGrain.origin(for: "entry-2")
+        #expect(first != second)
+        #expect(first == PaperGrain.origin(for: "entry-1"))
+        for origin in [first, second] {
+            #expect((-127 ... 0).contains(origin.x))
+            #expect((-127 ... 0).contains(origin.y))
+        }
+    }
+}
