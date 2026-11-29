@@ -139,6 +139,11 @@ jobs:
     # A signed build of the same release, uploaded to App Store Connect for TestFlight. Signing is
     # Xcode's cloud-managed signing, authorised by an App Store Connect API key, so no certificate
     # or profile is kept here. One-time setup: docs/TESTFLIGHT.md.
+    # Only the export signs. The archive is built unsigned: signing it would make Xcode create an
+    # "Apple Development: Created via API" certificate on every fresh runner, until the team hits
+    # Apple's certificate limit and archiving fails (#325). The export signs with the cloud-managed
+    # Apple Distribution certificate, which is not counted against the limit, and gives the same
+    # entitlements as exporting a signed archive.
     needs: release
     if: needs.release.outputs.created == 'true'
     runs-on: xcode-27  # macOS 27 with Xcode 27 (#265)
@@ -180,24 +185,22 @@ jobs:
           xcodegen generate
           mkdir -p "$RUNNER_TEMP/asc"
           printf '%s' "$ASC_KEY" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
-      - name: Archive (Release, signed)
+      - name: Archive (Release, unsigned)
         if: steps.secrets.outputs.ready == 'true'
         env:
           V: ${{ needs.release.outputs.version }}
         run: |
           set -o pipefail
           # The version is the tag; the build number is this workflow's run number, which only
-          # goes up, as App Store Connect requires.
+          # goes up, as App Store Connect requires. Unsigned, so no development certificate is
+          # made; the export below signs it for distribution (#325).
           xcodebuild archive \
             -project Artifacts.xcodeproj -scheme Artifacts -configuration Release \
             -destination "generic/platform=iOS" \
             -archivePath build/Artifacts.xcarchive \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION="${V#v}" CURRENT_PROJECT_VERSION="${{ github.run_number }}"
-      - name: Upload to App Store Connect
+      - name: Sign and upload to App Store Connect
         if: steps.secrets.outputs.ready == 'true'
         run: |
           set -o pipefail
