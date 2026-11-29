@@ -1,9 +1,40 @@
 import XCTest
 
-/// Memories from your photos, in the Journal (#279): where you live first, then the photos looked
-/// through, then what's found, one at a time. Uses the photos on the simulator: a BA boarding
-/// pass, an Odeon ticket and a street sign, all taken in London in the last month.
+/// Memories from your photos, in the Journal (#279, #297): the first time, a sheet asks where you
+/// live and whether to look through the photos; after that it's the Journal's photo-memories
+/// icon. What's found appears in the Journal, one at a time, only while some are waiting. Uses
+/// the photos on the simulator: a BA boarding pass, an Odeon ticket and a street sign, all taken
+/// in London in the last month.
 final class MemoriesUITests: UITestCase {
+    /// Starts the scan from the sheet that opens by itself, and closes it.
+    @MainActor
+    private func startLooking(_ app: XCUIApplication) {
+        let start = app.buttons["memoriesStart"]
+        if start.waitForExistence(timeout: 5) {
+            start.tap()
+            allowPhotos()
+        }
+        app.buttons["memoriesDone"].tap()
+    }
+
+    @MainActor
+    private func allowPhotos() {
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] 'Allow' AND NOT (label CONTAINS[c] 'Don')"),
+        ).firstMatch
+        if allow.waitForExistence(timeout: 5) {
+            allow.tap()
+        }
+    }
+
+    /// Answers where you live with the suggestion, in the sheet that opens the first time.
+    @MainActor
+    private func answerHomeWithTheSuggestion(_ app: XCUIApplication) {
+        let suggested = app.buttons["homeSuggested"]
+        XCTAssertTrue(suggested.waitForExistence(timeout: 10), "The photo-memories sheet didn't open by itself")
+        suggested.tap()
+    }
+
     @MainActor
     func testTheJournalAsksWhereYouLiveThenDealsMemories() {
         let app = launch(["-resetState", "-memories"])
@@ -26,15 +57,12 @@ final class MemoriesUITests: UITestCase {
             XCTAssertTrue(labelled("A big library takes a while", in: app, prefix: true).exists)
             attachScreenshot(of: app, named: "memories-invite")
             start.tap()
-            let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.matching(
-                NSPredicate(format: "label CONTAINS[c] 'Allow' AND NOT (label CONTAINS[c] 'Don')"),
-            ).firstMatch
-            if allow.waitForExistence(timeout: 5) {
-                allow.tap()
-            }
+            allowPhotos()
         }
+        attachScreenshot(of: app, named: "memories-sheet-looking")
+        app.buttons["memoriesDone"].tap()
 
-        // What it found, one at a time; London trips aren't offered, since it's home.
+        // What it found, in the Journal, one at a time; London trips aren't offered, since it's home.
         let title = app.staticTexts["memoryTitle"]
         guard title.waitForExistence(timeout: 120) else {
             attachScreenshot(of: app, named: "memories-nothing-found")
@@ -47,14 +75,20 @@ final class MemoriesUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["memoryTitle"].waitForExistence(timeout: 5))
         XCTAssertNotEqual(app.staticTexts["memoryTitle"].label, first)
 
-        // Deal with the rest: the card never goes silent, it says it's all caught up.
+        // Deal with the rest: the card goes, and the icon says it's all caught up.
         for _ in 0 ..< 10 where app.buttons["memoryNotThis"].waitForExistence(timeout: 3) {
             app.buttons["memoryNotThis"].tap()
         }
-        XCTAssertTrue(
-            app.descendants(matching: .any)["memoriesCaughtUp"].waitForExistence(timeout: 90),
-            "Nothing said it was all caught up",
-        )
+        XCTAssertFalse(app.staticTexts["memoryTitle"].waitForExistence(timeout: 2), "The card stayed with nothing to deal with")
+        attachScreenshot(of: app, named: "memories-journal-clear")
+        let caughtUp = app.descendants(matching: .any)["memoriesCaughtUp"]
+        for _ in 0 ..< 9 where !caughtUp.exists {
+            app.buttons["memoriesButton"].tap()
+            if !caughtUp.waitForExistence(timeout: 10) {
+                app.buttons["memoriesDone"].tap()
+            }
+        }
+        XCTAssertTrue(caughtUp.exists, "Nothing said it was all caught up")
         attachScreenshot(of: app, named: "memories-caught-up")
     }
 
@@ -62,13 +96,8 @@ final class MemoriesUITests: UITestCase {
     @MainActor
     func testSettingsShowsTheScanAndCanStartItOver() {
         let app = launch(["-resetState", "-memories"])
-        let elsewhere = app.buttons["homeSomewhereElse"]
-        XCTAssertTrue(elsewhere.waitForExistence(timeout: 10))
-        app.buttons["homeSuggested"].tap()
-        let start = app.buttons["memoriesStart"]
-        if start.waitForExistence(timeout: 5) {
-            start.tap()
-        }
+        answerHomeWithTheSuggestion(app)
+        startLooking(app)
         XCTAssertTrue(app.staticTexts["memoryTitle"].waitForExistence(timeout: 120), "The scan found nothing")
 
         openPhotoMemoriesSettings(app)
@@ -86,13 +115,11 @@ final class MemoriesUITests: UITestCase {
     @MainActor
     func testKeepingAMemoryKeepsItsPhotos() {
         let app = launch(["-resetState", "-memories"])
-        let suggested = app.buttons["homeSuggested"]
-        XCTAssertTrue(suggested.waitForExistence(timeout: 10))
-        suggested.tap()
-        let start = app.buttons["memoriesStart"]
-        if start.waitForExistence(timeout: 5) {
-            start.tap()
-        }
+        answerHomeWithTheSuggestion(app)
+        startLooking(app)
+        // The icon counts what's waiting.
+        let icon = app.buttons["memoriesButton"]
+        XCTAssertTrue(icon.waitForExistence(timeout: 5))
         // Wait for the flight (the boarding pass), and keep it.
         let title = app.staticTexts["memoryTitle"]
         XCTAssertTrue(title.waitForExistence(timeout: 120))

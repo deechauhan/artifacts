@@ -105,6 +105,15 @@ final class MemoriesModel {
         refreshOffered(repository: repository)
     }
 
+    /// Picks up a change to where you live made elsewhere (Settings, or Where you live from the
+    /// photo-memories sheet), so trips at your new home aren't offered and old ones come back.
+    func reloadHome(repository: Repository) {
+        let stored = HomeStore().history
+        guard stored != home else { return }
+        home = stored
+        refreshOffered(repository: repository)
+    }
+
     /// Starts looking: asks for photo access if it hasn't been asked, then the trips (quick) and
     /// the whole library (long, in the background, resumable).
     func start(repository: Repository) {
@@ -194,8 +203,12 @@ final class MemoriesModel {
         refreshOffered(repository: repository)
     }
 
+    /// Whether the photo-memories sheet has opened by itself, the first time (#297).
+    static let introducedKey = "memories.introduced"
+
     /// Forgets the scan and every decision (Delete all data).
     static func reset() {
+        UserDefaults.standard.removeObject(forKey: introducedKey)
         MemoryScanStore().erase()
         MemoryScanner.shared.forgetEverything()
     }

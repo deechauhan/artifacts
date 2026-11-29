@@ -1,5 +1,6 @@
 import DesignSystem
 import Model
+import Storage
 import SwiftData
 import SwiftUI
 
@@ -8,6 +9,12 @@ import SwiftUI
 struct JournalScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isShowingSettings = false
+    /// Memories from your photos (#279, #297): the icon, its sheet and the feed card share it.
+    @State private var memories = MemoriesModel()
+    @State private var isShowingMemories = false
+    @AppStorage(MemoriesModel.introducedKey) private var memoriesIntroduced = false
+    @AppStorage(OnboardingStore.completedKey) private var hasOnboarded = false
+    @Environment(\.modelContext) private var context
     @State private var breathe = false
     /// What's typed in the search field; empty shows the Journal.
     @State private var query = ""
@@ -36,6 +43,11 @@ struct JournalScreen: View {
             .navigationTitle("Journal")
             .searchable(text: $query, prompt: "Search everything")
             .toolbar {
+                if Self.showsMemories {
+                    ToolbarItem(placement: .automatic) {
+                        MemoriesButton(model: memories) { isShowingMemories = true }
+                    }
+                }
                 ToolbarItem(placement: .automatic) {
                     NavigationLink {
                         TripsScreen()
@@ -59,20 +71,42 @@ struct JournalScreen: View {
             }
             .sheet(isPresented: $isShowingSettings) {
                 SettingsScreen()
+                    // Where you live may have changed there.
+                    .onDisappear { memories.reloadHome(repository: Repository(context: context)) }
             }
+            .sheet(isPresented: $isShowingMemories) {
+                PhotoMemoriesSheet(model: memories)
+            }
+        }
+        .task(id: hasOnboarded || Self.skipsOnboarding) { introduceMemories() }
+        // Carries on looking where it left off, once it knows where you live.
+        .task(id: memories.needsHome) {
+            guard Self.showsMemories, !memories.needsHome else { return }
+            await memories.resumeIfNeeded(repository: Repository(context: context))
         }
     }
 
     private static let showsMemories = !ProcessInfo.processInfo.arguments.contains("-skipMemories")
+    private static let skipsOnboarding = ProcessInfo.processInfo.arguments.contains("-skipOnboarding")
+
+    /// The first time, once onboarding's done, the photo-memories sheet opens by itself if it has
+    /// something to ask (where you live, or whether to look); after that it's the icon.
+    private func introduceMemories() {
+        guard Self.showsMemories, hasOnboarded || Self.skipsOnboarding, !memoriesIntroduced else { return }
+        memoriesIntroduced = true
+        if memories.needsHome || memories.phase == .invite {
+            isShowingMemories = true
+        }
+    }
 
     /// The Journal itself: the feed once there are entries, the empty Journal before.
     private var feed: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.xl) {
-                // Memories from your photos, where you'll see them (#279). UI tests leave it out
-                // unless they're about it (`-memories`).
+                // Memories from your photos, only while some are waiting (#279, #297). UI tests
+                // leave it out unless they're about it (`-memories`).
                 if Self.showsMemories {
-                    MemoriesCard()
+                    MemoriesCard(model: memories)
                 }
                 let months = JournalMonths.group(entries)
                 if months.isEmpty {
