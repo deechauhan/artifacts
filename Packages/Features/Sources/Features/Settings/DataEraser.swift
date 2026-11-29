@@ -41,6 +41,7 @@ final class DataEraser {
             HomeStore().reset()
             VisitDecisions().reset()
             MemoriesModel.reset()
+            TripStories().reset()
             AtlasThumbnails.forget()
             let summary = RestoreText.summary(deleted)
             return Outcome(message: summary.isEmpty ? "There was nothing to delete." : "Deleted \(summary).", succeeded: true)

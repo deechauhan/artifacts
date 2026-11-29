@@ -47,6 +47,8 @@ struct TripPage: View {
                         .typeToken(.caption)
                         .foregroundStyle(Palette.textSecondary.color)
                 }
+                // Its story, in a line (#318).
+                TripStoryRow(trip: trip)
                 if !summary.route.isEmpty {
                     TripRouteMap(route: summary.route)
                         .frame(height: 220)
