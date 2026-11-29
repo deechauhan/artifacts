@@ -8,7 +8,11 @@ every merge to `main` (a patch bump) and when a milestone closes (see `release.y
 - **Build number:** the workflow's run number, which only goes up.
 - **Signing:** Xcode's cloud-managed signing, authorised by an App Store Connect API key. No
   certificate or provisioning profile is kept in the repo or in secrets.
-- **Testers:** builds are marked internal-only, for you and anyone on your App Store Connect team.
+- **Testers:** builds can go to internal testers (anyone on your App Store Connect team) and to
+  external testers, through the "External beta tester" group's public link. An external build
+  needs Beta App Review the first time, and again only for some later builds: Apple decides. Its
+  test information (description, feedback email) and review contact live in App Store Connect →
+  TestFlight → Test Information. Builds uploaded before this were internal-only, and stay so.
 
 Until the secrets below are set, the job skips with a notice and the rest of the release goes
 ahead as before.
