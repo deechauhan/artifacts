@@ -4,126 +4,28 @@ import Model
 import Storage
 import SwiftUI
 
-/// "From your photos", at the top of the Journal (#279): where you live first, then an invitation
-/// to look through your photos, then what it found, one at a time, to keep or turn down.
+/// "From your photos", at the top of the Journal (#279, #297): only while memories are waiting,
+/// one at a time, to keep or turn down. Where you live, the invitation and how the scan is going
+/// live behind the Journal's photo-memories icon (`PhotoMemoriesSheet`), so the feed carries
+/// nothing when there's nothing to deal with.
 struct MemoriesCard: View {
     @Environment(\.modelContext) private var context
-    @State private var model = MemoriesModel()
-
-    private var repository: Repository {
-        Repository(context: context)
-    }
+    let model: MemoriesModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.medium) {
-            if model.needsHome {
-                HomeQuestionCard { model.setHome(countryCode: $0, repository: repository) }
-            } else {
-                switch model.phase {
-                case .invite:
-                    invite
-                case .denied:
-                    denied
-                case .allowed:
-                    if let memory = model.current {
-                        MemoryView(memory: memory, remaining: model.queue.count, model: model, repository: repository)
-                            .id(memory.id)
-                            .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
-                    }
-                    ScanProgressView(scanner: model.scanner) { model.start(repository: repository) }
-                    // Never silent: when there's nothing to deal with and nothing running, say so.
-                    if model.current == nil, !model.scanner.isRunning, model.scanner.phase != .paused {
-                        caughtUp
-                    }
-                }
+        Group {
+            if !model.needsHome, model.phase == .allowed, let memory = model.current {
+                MemoryView(memory: memory, remaining: model.queue.count, model: model, repository: Repository(context: context))
+                    .id(memory.id)
+                    .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
             }
         }
         .animation(.default, value: model.queue.map(\.id))
-        .task(id: model.needsHome) {
-            guard !model.needsHome else { return }
-            await model.resumeIfNeeded(repository: repository)
-        }
-    }
-
-    /// Photo access is off: say how to turn it on, rather than showing nothing.
-    private var denied: some View {
-        card {
-            Text("Memories from your photos")
-                .typeToken(.title)
-                .foregroundStyle(Palette.textPrimary.color)
-                .accessibilityAddTraits(.isHeader)
-            Text("Artifacts can't read your photos, so it can't find your trips, cafés and films. You can allow it in Settings.")
-                .typeToken(.callout)
-                .foregroundStyle(Palette.textSecondary.color)
-            #if os(iOS)
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    Button("Open Settings", systemImage: "gearshape") { UIApplication.shared.open(url) }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Palette.brand.color)
-                        .accessibilityIdentifier("memoriesOpenSettings")
-                }
-            #endif
-        }
-        .accessibilityIdentifier("memoriesDenied")
-    }
-
-    /// Everything's been dealt with: how much was looked at, and a way to look again.
-    private var caughtUp: some View {
-        card {
-            Label("From your photos: all caught up", systemImage: "checkmark.seal")
-                .typeToken(.headline)
-                .foregroundStyle(Palette.textPrimary.color)
-            Text(caughtUpLine)
-                .typeToken(.caption)
-                .foregroundStyle(Palette.textSecondary.color)
-            Button("Look again", systemImage: "arrow.clockwise") { model.start(repository: repository) }
-                .accessibilityIdentifier("memoriesLookAgain")
-        }
-        .accessibilityIdentifier("memoriesCaughtUp")
-    }
-
-    private var caughtUpLine: String {
-        let looked = model.scanner.state.processed.count
-        guard looked > 0 else { return "Nothing found yet. New photos are looked at when you open the Journal." }
-        let kept = model.scanner.state.findings.filter { $0.status == .added }.count
-        return "Looked through \(looked.formatted()) moments, \(kept) kept. New photos are looked at when you open the Journal."
-    }
-
-    private var invite: some View {
-        card {
-            Text("Memories from your photos")
-                .typeToken(.title)
-                .foregroundStyle(Palette.textPrimary.color)
-                .accessibilityAddTraits(.isHeader)
-            Text(
-                """
-                Artifacts can look through all your photos for trips, cafés, restaurants, flights and \
-                films, and offer them to keep. It reads them on this phone; nothing is uploaded.
-                """,
-            )
-            .typeToken(.callout)
-            .foregroundStyle(Palette.textSecondary.color)
-            Text(
-                """
-                A big library takes a while, from minutes to an hour. Keep using the app: it carries \
-                on in the background, and again whenever your phone is charging. Memories appear here \
-                as they're found, newest first.
-                """,
-            )
-            .typeToken(.callout)
-            .foregroundStyle(Palette.textSecondary.color)
-            Button("Look through my photos", systemImage: "photo.on.rectangle.angled") {
-                model.start(repository: repository)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Palette.brand.color)
-            .accessibilityIdentifier("memoriesStart")
-        }
     }
 }
 
-/// The paper card everything here sits on.
-private func card(@ViewBuilder _ content: () -> some View) -> some View {
+/// The paper card everything about photo memories sits on.
+func memoriesPaper(@ViewBuilder _ content: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: Spacing.medium) {
         content()
     }
@@ -132,40 +34,6 @@ private func card(@ViewBuilder _ content: () -> some View) -> some View {
     .background(Palette.surface.color, in: RoundedRectangle(cornerRadius: Radius.medium))
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("memoriesCard")
-}
-
-/// Where do you live? Asked once, before any photo is offered as a trip (#275, #279).
-private struct HomeQuestionCard: View {
-    let onAnswer: (String) -> Void
-    @State private var isPicking = false
-    private let suggested = Locale.current.region.flatMap { CountryCatalog.shared.country(code: $0.identifier) }
-
-    var body: some View {
-        card {
-            Text("Where do you live?")
-                .typeToken(.title)
-                .foregroundStyle(Palette.textPrimary.color)
-                .accessibilityAddTraits(.isHeader)
-            Text("So trips are trips: photos taken at home are never offered as visits. You can change it in Settings.")
-                .typeToken(.callout)
-                .foregroundStyle(Palette.textSecondary.color)
-            HStack {
-                if let suggested {
-                    Button("\(suggested.flag) \(suggested.name)") { onAnswer(suggested.code) }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Palette.brand.color)
-                        .accessibilityIdentifier("homeSuggested")
-                }
-                Button(suggested == nil ? "Choose" : "Somewhere else") { isPicking = true }
-                    .accessibilityIdentifier("homeSomewhereElse")
-            }
-        }
-        .sheet(isPresented: $isPicking) {
-            NavigationStack {
-                HomeCountryPicker { onAnswer($0.code) }
-            }
-        }
-    }
 }
 
 /// One memory: its photos, what it is, why, and Keep or Not this.
@@ -193,7 +61,7 @@ private struct MemoryView: View {
     }
 
     var body: some View {
-        card {
+        memoriesPaper {
             HStack {
                 Text("From your photos")
                     .typeToken(.ticketLabel)
@@ -296,62 +164,5 @@ enum MemoryText {
             let why = finding.verdict?.reasons.first ?? ""
             return [when, why].filter { !$0.isEmpty }.joined(separator: " · ")
         }
-    }
-}
-
-/// Where the scan has got to, with Pause and Resume (#290). Hidden once everything's been looked
-/// at and there's nothing new.
-private struct ScanProgressView: View {
-    let scanner: MemoryScanner
-    let resume: () -> Void
-
-    var body: some View {
-        switch scanner.phase {
-        case .idle, .denied, .finished:
-            EmptyView()
-        case .reading:
-            row {
-                ProgressView("Counting your photos…")
-                    .typeToken(.callout)
-            }
-        case .scanning, .paused:
-            row {
-                ProgressView(value: scanner.state.progress) {
-                    Text("Looking through your photos")
-                        .typeToken(.callout)
-                        .foregroundStyle(Palette.textPrimary.color)
-                } currentValueLabel: {
-                    Text("\(scanner.state.processed.count.formatted()) of \(scanner.state.total.formatted()) moments")
-                        .typeToken(.caption)
-                        .foregroundStyle(Palette.textSecondary.color)
-                }
-                .tint(Palette.brand.color)
-                Text(
-                    scanner.phase == .paused
-                        ? "Paused. It carries on when you resume, and while your phone is charging."
-                        : "Keep using the app. It carries on in the background while your phone is charging.",
-                )
-                .typeToken(.caption)
-                .foregroundStyle(Palette.textSecondary.color)
-                if scanner.phase == .scanning {
-                    Button("Pause", systemImage: "pause.circle") { scanner.pause() }
-                        .accessibilityIdentifier("scanPause")
-                } else {
-                    Button("Resume", systemImage: "play.circle", action: resume)
-                        .accessibilityIdentifier("scanResume")
-                }
-            }
-        }
-    }
-
-    private func row(@ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            content()
-        }
-        .padding(Spacing.large)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.surface.color.opacity(0.6), in: RoundedRectangle(cornerRadius: Radius.medium))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("scanProgress")
     }
 }
