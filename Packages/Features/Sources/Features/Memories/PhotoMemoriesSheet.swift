@@ -55,6 +55,12 @@ struct PhotoMemoriesSheet: View {
     private var options: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
             NavigationLink {
+                PlacesInPhotosView(model: model)
+            } label: {
+                Label("Places in your photos", systemImage: "globe.europe.africa")
+            }
+            .accessibilityIdentifier("memoriesPlaces")
+            NavigationLink {
                 WhereYouLiveView()
             } label: {
                 Label("Where you live", systemImage: "house")

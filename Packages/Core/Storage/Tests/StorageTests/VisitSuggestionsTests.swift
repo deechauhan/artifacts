@@ -106,4 +106,92 @@ struct VisitSuggestionsTests {
         decisions.reset()
         #expect(decisions.handled.isEmpty)
     }
+
+    // MARK: - Why a visit is or isn't offered (#309)
+
+    @Test func eachVisitSaysWhyItIsOrIsntOffered() throws {
+        var home = HomeHistory()
+        home.setOnly(Home(countryCode: "GB"))
+        let jersey = visit("jersey", country: "JE", from: date(7, 1), to: date(7, 3))
+        let atSea = visit("sea", country: nil, from: date(7, 5), to: date(7, 5))
+        let london = visit("london", country: "GB", from: date(7, 8), to: date(7, 8))
+        let america = visit("us", country: "US", from: date(8, 1), to: date(8, 9))
+        let turnedDown = visit("down", country: "ES", from: date(9, 1), to: date(9, 3))
+        #expect(repository.standing(of: jersey, handled: [], home: home, calendar: utc) == .waiting)
+        #expect(repository.standing(of: atSea, handled: [], home: home, calendar: utc) == .atSea)
+        #expect(repository.standing(of: london, handled: [], home: home, calendar: utc) == .atHome)
+        let ignored: Set = ["US"]
+        let unwanted = repository.standing(of: america, handled: [], home: home, ignoredCountries: ignored, calendar: utc)
+        #expect(unwanted == .notInterested)
+        #expect(repository.standing(of: turnedDown, handled: ["down"], home: home, calendar: utc) == .dealtWith)
+        // Kept: the country has an entry on those days, whatever else is true.
+        _ = try repository.acceptVisit(america, calendar: utc)
+        let kept = repository.standing(of: america, handled: ["us"], home: home, ignoredCountries: ignored, calendar: utc)
+        #expect(kept == .alreadyKept)
+        // And only the waiting ones are offered.
+        let offered = repository.pendingVisits(
+            from: [jersey, atSea, london, america, turnedDown],
+            handled: ["down"],
+            home: home,
+            calendar: utc,
+        )
+        #expect(offered.map(\.id) == ["jersey"])
+    }
+
+    @Test func aFilmWatchedSomewhereStampsThatCountry() throws {
+        let tokyo = GeoPoint(longitude: 139.70, latitude: 35.66)
+        let stamp = try #require(repository.stampCountry(at: tokyo, on: date(5, 1)))
+        #expect(stamp.name == "Japan")
+        #expect(stamp.entries?.count == 1)
+        // Once a day, however many films.
+        repository.stampCountry(at: tokyo, on: date(5, 1))
+        #expect(stamp.entries?.count == 1)
+        #expect(repository.stampCountry(at: GeoPoint(longitude: -30, latitude: 30), on: date(5, 1)) == nil)
+    }
+
+    @Test func aCityCanBeAddedAtAPoint() throws {
+        let entry = try #require(try repository.addCity(
+            "Barcelona",
+            at: GeoPoint(longitude: 2.17, latitude: 41.39),
+            countryCode: "ES",
+            on: date(4, 2),
+        ))
+        #expect(entry.item?.name == "Barcelona")
+        #expect(entry.item?.collection?.kind == .cities)
+        #expect(entry.item?.latitude == 41.39)
+        // Its country is stamped too, as for any place logged.
+        let spain = try repository.collections(includeHidden: true).first { $0.kind == .countries }?.items?
+            .first { $0.countryCode == "ES" }
+        #expect(spain != nil)
+    }
+
+    /// A road trip (#309): a photo at each stop, a hundred miles apart, every day for a week. The
+    /// scan's visits are one photo each; together they're one trip.
+    @Test func aRoadTripWithAPhotoAtEachStopIsOneTrip() {
+        let stops = (0 ..< 7).map { day in
+            PhotoSighting(
+                id: "stop\(day)",
+                date: date(8, 1 + day),
+                point: GeoPoint(longitude: -118.24 + Double(day) * 1.8, latitude: 34.05 + Double(day) * 0.3),
+            )
+        }
+        let strays = [
+            PhotoSighting(id: "lisbon", date: date(9, 1), point: GeoPoint(longitude: -9.14, latitude: 38.72)),
+            PhotoSighting(id: "porto", date: date(9, 2), point: GeoPoint(longitude: -8.61, latitude: 41.15)),
+        ]
+        // The old rule (three photos within 40 km) found nothing at all.
+        #expect(VisitClusterer.clusters(from: stops + strays).isEmpty)
+        let visits = VisitClusterer.clusters(from: stops + strays, minimumPhotos: 1)
+        #expect(visits.count == 9)
+        let offered = repository.pendingVisits(from: visits, handled: [], calendar: utc)
+        // One trip to the United States; two photos in Portugal aren't a trip.
+        #expect(offered.map(\.countryCode) == ["US"])
+        #expect(offered.first?.photoCount == 7)
+        #expect(offered.first?.memberIDs.count == 7)
+        // Turning down part of it leaves the rest; turning down all of it deals with it.
+        #expect(repository.pendingVisits(from: visits, handled: ["stop0"], calendar: utc).first?.photoCount == 6)
+        let all = Set(stops.map(\.id))
+        let trips = repository.trips(from: visits, handled: all, calendar: utc)
+        #expect(trips.map(\.standing) == [.dealtWith])
+    }
 }

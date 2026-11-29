@@ -135,11 +135,33 @@ final class MemoryScanner {
         let item = repository.upsertItem(named: name, externalRef: nil, in: collection)
         let entry = repository.addEntry(to: item, date: finding.moment.start)
         try? repository.save()
+        if let index = state.findings.firstIndex(where: { $0.id == finding.id }) {
+            state.findings[index].keptAs = item.name
+        }
         setStatus(.added, of: finding)
         let ids = finding.moment.samples(KeptPhotos.limit)
+        let moment = finding.moment
         Task { @MainActor in
+            // Where it happened: its country and city, and its pin (#309).
+            await MemoryPlaces.place(item, entry: entry, moment: moment, repository: repository)
             await KeptPhotos.attach(ids: ids, to: entry, repository: repository)
         }
+    }
+
+    /// Memories kept before #309 were never given a place: place each once.
+    func placeKeptMemories(repository: Repository) async {
+        for index in state.findings.indices where state.findings[index].status == .added && state.findings[index].keptAs == nil {
+            let finding = state.findings[index]
+            let kept = MemoryPlaces.kept(finding, repository: repository)
+            if let kept {
+                await MemoryPlaces.place(kept.item, entry: kept.entry, moment: finding.moment, repository: repository)
+            }
+            // Done either way: one that can't be found (renamed, deleted) isn't looked for again.
+            if state.findings.indices.contains(index), state.findings[index].id == finding.id {
+                state.findings[index].keptAs = kept?.item.name ?? ""
+            }
+        }
+        save()
     }
 
     /// Turns a memory down: it isn't offered again.

@@ -34,6 +34,27 @@ public extension Repository {
         return stamp
     }
 
+    /// Stamps the country at `point` (#309): a film watched in Tokyo, or a flight from Heathrow,
+    /// stamps Japan or the United Kingdom without the film or airline being anywhere itself.
+    ///
+    /// - Returns: the country's item in Countries, or nil at sea or without a Countries drawer.
+    @discardableResult
+    func stampCountry(at point: GeoPoint, on date: Date = .now) -> Item? {
+        guard
+            let country = CountryCatalog.shared.country(at: point),
+            let countries = countriesCollection()
+        else { return nil }
+        let stamp = upsertItem(named: country.name, externalRef: "iso:\(country.code)", in: countries)
+        stamp.countryCode = country.code
+        let alreadyThatDay = stamp.entries?.contains { Calendar.current.isDate($0.date, inSameDayAs: date) } ?? false
+        if !alreadyThatDay {
+            let entry = Entry(date: date)
+            context.insert(entry)
+            entry.item = stamp
+        }
+        return stamp
+    }
+
     /// The ISO codes stamped in a checklist collection such as Countries.
     func stampedCodes(in collection: ExperienceCollection) -> Set<String> {
         Set((collection.items ?? []).compactMap { $0.countryCode?.uppercased() })
