@@ -119,5 +119,22 @@ final class MemoriesUITests: UITestCase {
         let photos = app.descendants(matching: .any)["itemPhotos"]
         XCTAssertTrue(photos.waitForExistence(timeout: 30), "The memory's photo wasn't kept")
         attachScreenshot(of: app, named: "memory-kept-with-photo")
+
+        // With one photo it's the cover already; choosing it makes the choice stick, which a
+        // second long-press shows by offering to go back to the newest.
+        let photo = labelled("Photo, ", in: app, prefix: true)
+        XCTAssertTrue(photo.waitForExistence(timeout: 5))
+        XCTAssertTrue(photo.label.hasSuffix(", the cover"), photo.label)
+        photo.press(forDuration: 1.0)
+        let choose = app.buttons["Use as the cover"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 5), "No way to choose a cover")
+        choose.tap()
+        photo.press(forDuration: 1.0)
+        XCTAssertTrue(app.buttons["Back to the newest photo"].waitForExistence(timeout: 5))
+        app.buttons["Back to the newest photo"].tap()
+        // And back on the drawer's card, the same photo is stuck on a corner (#282).
+        app.navigationBars["British Airways"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Airlines"].waitForExistence(timeout: 10))
+        attachScreenshot(of: app, named: "cover-on-the-card")
     }
 }
