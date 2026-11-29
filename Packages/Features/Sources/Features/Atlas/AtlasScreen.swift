@@ -16,6 +16,8 @@ struct AtlasScreen: View {
     @AppStorage(AtlasTheme.storageKey) private var theme = AtlasTheme.night
     @Query private var items: [Item]
     @Query private var entries: [Entry]
+    @Query private var trips: [Trip]
+    @AppStorage(AtlasLogic.routesKey) private var showsRoutes = true
     @State private var store = AtlasFilterStore.shared
     @State private var sheet: AtlasSheet?
     /// Through the years (#320): the year the Atlas is shown up to, while the slider's out.
@@ -53,6 +55,11 @@ struct AtlasScreen: View {
         AtlasLogic.inkedCodes(items: items, entries: entries, filter: shownFilter)
     }
 
+    /// The trips to draw as routes, when they're on (#321).
+    private var routes: [AtlasRoute] {
+        showsRoutes ? AtlasLogic.routes(trips: trips, filter: shownFilter) : []
+    }
+
     /// Every place to pin, at every zoom.
     private var places: [AtlasPlace] {
         AtlasLogic.places(items: items, filter: shownFilter)
@@ -74,6 +81,14 @@ struct AtlasScreen: View {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeadingCompat) {
                         styleMenu
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            sheet = .poster
+                        } label: {
+                            Label("Share your globe", systemImage: "square.and.arrow.up")
+                        }
+                        .accessibilityIdentifier("atlasShareGlobe")
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Button {
@@ -103,6 +118,8 @@ struct AtlasScreen: View {
                     Label(style.title, systemImage: style.symbol).tag(style)
                 }
             }
+            Toggle("Trip routes", systemImage: "point.topleft.down.to.point.bottomright.curvepath", isOn: $showsRoutes)
+                .accessibilityIdentifier("atlasRoutesToggle")
             Toggle("Through the years", systemImage: "clock.arrow.circlepath", isOn: Binding(
                 get: { showsTimeline },
                 set: { isOn in
@@ -132,6 +149,7 @@ struct AtlasScreen: View {
                 AtlasGlobe(
                     visited: visited,
                     places: places,
+                    routes: routes,
                     theme: theme,
                     onCountry: { sheet = .country($0) },
                     onPlace: { sheet = .place($0) },
@@ -173,6 +191,14 @@ struct AtlasScreen: View {
             case let .place(id):
                 AtlasPinCard(itemID: id)
                     .presentationDetents([.medium, .large])
+            case .poster:
+                AtlasPosterSheet(poster: AtlasPosterView(
+                    visited: visited,
+                    places: places,
+                    routes: routes,
+                    trips: trips.count,
+                    theme: theme,
+                ))
             }
         }
     }
@@ -188,6 +214,10 @@ struct AtlasScreen: View {
                                 .stroke(Palette.brand.color, lineWidth: 1)
                         }
                     }
+                }
+                ForEach(routes) { route in
+                    MapPolyline(coordinates: route.coordinates, contourStyle: .geodesic)
+                        .stroke(route.ink, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 7]))
                 }
                 ForEach(clusters(of: places)) { cluster in
                     Annotation(
@@ -238,10 +268,13 @@ enum AtlasSheet: Identifiable, Equatable {
     case country(String)
     case place(UUID)
     case filters
+    /// The globe poster (#322).
+    case poster
 
     var id: String {
         switch self {
         case .filters: "filters"
+        case .poster: "poster"
         case let .country(code): "country-\(code)"
         case let .place(id): "place-\(id.uuidString)"
         }

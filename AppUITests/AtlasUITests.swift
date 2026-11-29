@@ -62,7 +62,7 @@ final class AtlasUITests: UITestCase {
     @MainActor
     func testTheAtlasHasAGlobeInColoursAMapAndSatellite() {
         // Places with positions to pin, round the world.
-        let app = launch(["-resetState", "-sampleData", "-stressPlaces", "400"])
+        let app = launch(["-resetState", "-sampleData", "-stressPlaces", "400", "-sampleTrip"])
         app.tabBars.buttons["Atlas"].tap()
         let globe = app.descendants(matching: .any)["atlasGlobe"]
         XCTAssertTrue(globe.waitForExistence(timeout: 10), "The Atlas didn't open on the globe")
@@ -83,6 +83,19 @@ final class AtlasUITests: UITestCase {
         }
         globe.pinch(withScale: 3, velocity: 2)
         attachScreenshot(of: app, named: "atlas-globe-zoomed")
+        // Trip routes (#321) are on by default, and come off from the menu.
+        menu.tap()
+        XCTAssertTrue(app.switches["atlasRoutesToggle"].waitForExistence(timeout: 5) || app.buttons["Trip routes"].exists)
+        app.buttons["Trip routes"].firstMatch.tap()
+        menu.tap()
+        app.buttons["Trip routes"].firstMatch.tap()
+
+        // The globe as a poster to share (#322).
+        app.buttons["atlasShareGlobe"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["atlasPoster"].waitForExistence(timeout: 5), "No poster")
+        XCTAssertTrue(app.buttons["atlasPosterShare"].waitForExistence(timeout: 10), "The poster wasn't drawn to share")
+        attachScreenshot(of: app, named: "atlas-poster")
+        app.buttons["Done"].tap()
 
         menu.tap()
         app.buttons["Map"].tap()

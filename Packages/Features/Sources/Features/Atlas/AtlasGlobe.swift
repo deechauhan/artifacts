@@ -10,6 +10,8 @@ import SwiftUI
 struct AtlasGlobe: View {
     let visited: Set<String>
     let places: [AtlasPlace]
+    /// Trips to draw as dotted lines (#321).
+    var routes: [AtlasRoute] = []
     let theme: AtlasTheme
     let onCountry: (String) -> Void
     let onPlace: (UUID) -> Void
@@ -40,6 +42,7 @@ struct AtlasGlobe: View {
                     let projection = GlobeProjection(camera: camera, centre: centre, radius: radius)
                     let renderer = GlobeRenderer(projection: projection, moving: isDragging || movement.isMoving || pinch != 1)
                     renderer.draw(in: context, visited: visited, colours: theme.colours)
+                    drawRoutes(in: context, projection: projection)
                     drawPlaces(in: context, projection: projection)
                 }
             }
@@ -75,6 +78,31 @@ struct AtlasGlobe: View {
     }
 
     // MARK: - Drawing
+
+    /// Each trip a dotted line in its own ink, curving with the globe; the part round the back is
+    /// left out.
+    private func drawRoutes(in context: GraphicsContext, projection: GlobeProjection) {
+        let style = StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 5])
+        for route in routes {
+            var path = Path()
+            var drawing = false
+            for (start, end) in zip(route.stops, route.stops.dropFirst()) {
+                for point in AtlasLogic.greatCircle(from: start, to: end) {
+                    if let spot = projection.screen(of: point) {
+                        if drawing {
+                            path.addLine(to: spot)
+                        } else {
+                            path.move(to: spot)
+                        }
+                        drawing = true
+                    } else {
+                        drawing = false
+                    }
+                }
+            }
+            context.stroke(path, with: .color(route.ink), style: style)
+        }
+    }
 
     /// Each place a dot of its collection's ink, ringed so it shows on any colour; bigger as
     /// you zoom in.
