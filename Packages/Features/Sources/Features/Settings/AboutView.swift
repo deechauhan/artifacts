@@ -112,7 +112,8 @@ private struct PrivacySeal: View {
             Text(
                 """
                 Nothing leaves this phone except your searches (places go to Apple Maps, films to \
-                Wikidata) and map tiles. No account, no tracking, no server of our own.
+                Wikidata), where a photo moment was taken (to name its place), and map tiles. Your \
+                photos never leave. No account, no tracking, no server of our own.
                 """,
             )
             .typeToken(.callout)

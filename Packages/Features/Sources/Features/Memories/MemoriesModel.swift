@@ -59,8 +59,10 @@ final class MemoriesModel {
 
     private(set) var phase: Phase
     private(set) var home = HomeStore().history
-    /// Trips found in the country-level pass (where and when each photo was taken).
-    private var trips: [VisitCluster] = []
+    /// Visits found in the country-level pass (where and when each photo was taken).
+    private var visits: [VisitCluster] = []
+    /// The visits as trips worth offering: merged, away from home, not dealt with (#276, #277).
+    private var offered: [VisitCluster] = []
     let scanner: MemoryScanner
     private let backfill = PhotoBackfill()
 
@@ -78,27 +80,29 @@ final class MemoriesModel {
     }
 
     var queue: [Memory] {
-        MemoriesQueue.make(trips: tripsToOffer, moments: scanner.pending)
+        MemoriesQueue.make(trips: offered, moments: scanner.pending)
     }
 
     var current: Memory? {
         queue.first
     }
 
-    /// Trips not already dealt with, and never to the country you lived in at the time.
-    private var tripsToOffer: [VisitCluster] {
-        let handled = VisitDecisions().handled
-        return trips.filter { visit in
-            guard !handled.contains(visit.id), let code = visit.countryCode else { return false }
-            return !home.isHome(countryCode: code, on: visit.start)
-        }
+    /// Works out which trips to offer: merged into trips, away from home (the home country counts
+    /// when it's far from where most of your photos are), not dealt with, not ignored.
+    private func refreshOffered(repository: Repository) {
+        let decisions = VisitDecisions()
+        let base = home.current.flatMap { HomeBase.centre(of: visits, in: $0.countryCode) }
+        offered = repository.pendingVisits(
+            from: visits, handled: decisions.handled, home: home, homeBase: base, ignoredCountries: decisions.ignoredCountries,
+        )
     }
 
-    func setHome(countryCode: String) {
+    func setHome(countryCode: String, repository: Repository) {
         var history = home
         history.setOnly(Home(countryCode: countryCode))
         HomeStore().history = history
         home = history
+        refreshOffered(repository: repository)
     }
 
     /// Starts looking: asks for photo access if it hasn't been asked, then the trips (quick) and
@@ -135,24 +139,26 @@ final class MemoriesModel {
         return Date.now.timeIntervalSince(finished) > 3600
     }
 
-    private func findTrips(repository _: Repository) async {
+    private func findTrips(repository: Repository) async {
         backfill.reset()
         await backfill.run()
-        trips = backfill.visits
+        visits = backfill.visits
+        refreshOffered(repository: repository)
     }
 
-    /// Keeps the memory: a trip stamps its country with a trip of it; a moment becomes an entry
-    /// for `name` in its collection.
-    func keep(_ memory: Memory, named name: String? = nil, repository: Repository) {
+    /// Keeps the memory: a trip stamps its country (and adds its `city` to Cities, if known) with a
+    /// trip of it; a moment becomes an entry for `name` in its collection.
+    func keep(_ memory: Memory, named name: String? = nil, city: String? = nil, repository: Repository) {
         switch memory {
         case let .trip(visit):
             let entry = try? repository.acceptVisit(visit)
-            VisitDecisions().markHandled(visit.id)
-            trips.removeAll { $0.id == visit.id }
-            if let entry {
+            let cityEntry = city.flatMap { try? repository.addCity($0, for: visit, in: entry?.trip) }
+            markHandled(visit, repository: repository)
+            // The photos go on the most specific entry: the city's, else the country's.
+            if let target = cityEntry ?? entry {
                 let ids = visit.sampleIDs
                 Task { @MainActor in
-                    await KeptPhotos.attach(ids: ids, to: entry, repository: repository)
+                    await KeptPhotos.attach(ids: ids, to: target, repository: repository)
                 }
             }
         case let .moment(finding):
@@ -162,15 +168,30 @@ final class MemoriesModel {
         }
     }
 
+    /// Not interested in trips to this country: every suggestion for it goes, now and later (#276).
+    func neverSuggest(countryOf visit: VisitCluster, repository: Repository) {
+        guard let code = visit.countryCode else { return }
+        VisitDecisions().ignoreCountry(code)
+        refreshOffered(repository: repository)
+    }
+
     /// Turns the memory down: it isn't offered again.
-    func notThis(_ memory: Memory) {
+    func notThis(_ memory: Memory, repository: Repository) {
         switch memory {
         case let .trip(visit):
-            VisitDecisions().markHandled(visit.id)
-            trips.removeAll { $0.id == visit.id }
+            markHandled(visit, repository: repository)
         case let .moment(finding):
             scanner.dismiss(finding)
         }
+    }
+
+    /// Every visit that went into a trip is dealt with, so none comes back as a trip of its own.
+    private func markHandled(_ trip: VisitCluster, repository: Repository) {
+        let decisions = VisitDecisions()
+        for id in trip.memberIDs {
+            decisions.markHandled(id)
+        }
+        refreshOffered(repository: repository)
     }
 
     /// Forgets the scan and every decision (Delete all data).

@@ -19,7 +19,11 @@ struct PhotoBackfillView: View {
     @State private var home = HomeStore().history
 
     private var pending: [VisitCluster] {
-        Repository(context: context).pendingVisits(from: backfill.visits, handled: handled, home: home)
+        let base = home.current.flatMap { HomeBase.centre(of: backfill.visits, in: $0.countryCode) }
+        return Repository(context: context).pendingVisits(
+            from: backfill.visits, handled: handled, home: home, homeBase: base,
+            ignoredCountries: VisitDecisions().ignoredCountries,
+        )
     }
 
     /// With no home given yet, the country most of the photos are in, to ask about.
@@ -193,7 +197,10 @@ struct PhotoBackfillView: View {
 
     private func remember(_ visit: VisitCluster) {
         let decisions = VisitDecisions()
-        decisions.markHandled(visit.id)
+        // Every visit that went into this trip, so none comes back as a trip of its own (#277).
+        for id in visit.memberIDs {
+            decisions.markHandled(id)
+        }
         handled = decisions.handled
     }
 

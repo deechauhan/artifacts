@@ -28,6 +28,9 @@ public struct VisitCluster: Sendable, Equatable, Identifiable {
     /// The country the visit was in, when the photos were on land (or near a coast).
     public let countryCode: String?
     public let countryName: String?
+    /// The ids of the visits this stands for: just its own, or every visit merged into the trip
+    /// (#277). Dealing with a trip deals with all of them.
+    public let memberIDs: [String]
 
     public init(
         id: String,
@@ -38,6 +41,7 @@ public struct VisitCluster: Sendable, Equatable, Identifiable {
         sampleIDs: [String],
         countryCode: String?,
         countryName: String?,
+        memberIDs: [String]? = nil,
     ) {
         self.id = id
         self.start = start
@@ -47,6 +51,7 @@ public struct VisitCluster: Sendable, Equatable, Identifiable {
         self.sampleIDs = sampleIDs
         self.countryCode = countryCode
         self.countryName = countryName
+        self.memberIDs = memberIDs ?? [id]
     }
 }
 
@@ -122,7 +127,6 @@ public enum VisitClusterer {
         return GeoPoint(longitude: atan2(y, x) * 180 / .pi, latitude: latitude)
     }
 
-    /// The great-circle distance between two points, in kilometres.
     /// The great-circle distance between two points, in kilometres.
     public static func kilometres(from lhs: GeoPoint, to rhs: GeoPoint) -> Double {
         let radius = 6371.0

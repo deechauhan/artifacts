@@ -24,10 +24,15 @@ struct DataSource: Identifiable, Equatable {
         DataSource(
             id: "apple-maps",
             name: "Apple Maps",
-            provides: "Place search for cafés, restaurants and cities, “near you” guesses, and map tiles.",
+            provides: """
+            Place search for cafés, restaurants and cities, “near you” guesses, the names of the \
+            places and cities in your photos, and map tiles.
+            """,
             sends: """
             What you type in a place search. Where you are, roughly, only if you allow location \
-            and ask for guesses from it. Map tiles for the area on screen.
+            and ask for guesses from it. Where a photo moment or a trip was taken, to name the \
+            place or city, if you let Artifacts look through your photos (never the photos). Map \
+            tiles for the area on screen.
             """,
             licence: "Apple Maps terms. Map data © Apple and its data providers.",
             link: URL(string: "https://www.apple.com/legal/internet-services/maps/")!,
