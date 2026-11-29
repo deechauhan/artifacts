@@ -62,7 +62,14 @@ final class PhotoInsight {
     private(set) var placeLookups = 0
     private(set) var modelCalls = 0
     private(set) var elapsed: Duration = .zero
+    /// How far back to look, in days; `everything` looks through the whole library.
     var days = 90
+    static let everything = 0
+
+    /// Where to start reading: `days` ago, or nil for the whole library.
+    var since: Date? {
+        days == Self.everything ? nil : Calendar.current.date(byAdding: .day, value: -days, to: .now)
+    }
 
     private var stopRequested = false
 
@@ -88,7 +95,6 @@ final class PhotoInsight {
         let clock = ContinuousClock()
         let started = clock.now
         phase = .reading
-        let since = Calendar.current.date(byAdding: .day, value: -days, to: .now) ?? .now
         let sightings = await Self.sightings(since: since)
         // Newest first: the most recent findings show up while the rest are still being read.
         let moments = MomentGrouper.moments(from: sightings).reversed()

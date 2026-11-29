@@ -57,41 +57,8 @@ enum AtlasLogic {
 
     // MARK: - Pins
 
-    /// Pins show once the map is zoomed in to about this many degrees of latitude (a country or two).
-    static let pinZoom = 30.0
-    /// The most pins drawn at once, nearest the middle first, so a crowded view stays quick.
-    static let pinLimit = 300
-
-    /// Whether the map is zoomed in far enough to show individual places.
-    static func showsPins(latitudeSpan: Double) -> Bool {
-        latitudeSpan > 0 && latitudeSpan <= pinZoom
-    }
-
-    /// The places to pin in `region`: items with a position and at least one entry, outside the
-    /// Countries drawer (a country is ink, not a pin), nearest the middle first.
-    static func pins(
-        items: [Item],
-        in region: AtlasRegion,
-        limit: Int = pinLimit,
-        filter: AtlasFilter = AtlasFilter(),
-    ) -> [Item] {
-        items
-            .compactMap { item -> (item: Item, distance: Double)? in
-                guard
-                    item.collection?.kind != .countries,
-                    let latitude = item.latitude, let longitude = item.longitude,
-                    hasEntry(item, passing: filter),
-                    region.contains(latitude: latitude, longitude: longitude)
-                else { return nil }
-                return (item, region.distance(latitude: latitude, longitude: longitude))
-            }
-            .sorted { $0.distance < $1.distance }
-            .prefix(limit)
-            .map(\.item)
-    }
-
     /// Whether `item` has an entry, one that passes `filter` when it's on.
-    private static func hasEntry(_ item: Item, passing filter: AtlasFilter) -> Bool {
+    static func hasEntry(_ item: Item, passing filter: AtlasFilter) -> Bool {
         let entries = item.entries ?? []
         return filter.isActive ? entries.contains { filter.matches($0) } : !entries.isEmpty
     }

@@ -56,6 +56,19 @@ struct PhotoInsightView: View {
                     Text("30 days").tag(30)
                     Text("90 days").tag(90)
                     Text("A year").tag(365)
+                    Text("Everything").tag(PhotoInsight.everything)
+                }
+                .accessibilityIdentifier("insightLookBack")
+                if insight.days == PhotoInsight.everything {
+                    Text(
+                        """
+                        Every photo and video you have: a big library takes a while, and this page has \
+                        to stay open. Photo memories in the Journal looks through everything in the \
+                        background.
+                        """,
+                    )
+                    .typeToken(.caption)
+                    .foregroundStyle(Palette.textSecondary.color)
                 }
                 Button("Look through my photos", systemImage: "sparkle.magnifyingglass") {
                     scan = Task { await insight.run() }
