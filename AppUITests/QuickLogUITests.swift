@@ -307,3 +307,28 @@ final class QuickLogUITests: UITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["savouredToast"].waitForExistence(timeout: 10))
     }
 }
+
+@MainActor
+extension QuickLogUITests {
+    /// Type it, it's logged (#316): a sentence read by Apple's on-device model (on this Mac's
+    /// simulator) into a draft to check, then sealed into the Journal.
+    func testASentenceIsReadIntoADraftAndSealed() throws {
+        let app = launch(["-resetState"])
+        let pill = app.buttons["quickLogButton"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 10))
+        pill.tap()
+        let field = app.textFields["writeItField"]
+        guard field.waitForExistence(timeout: 10) else {
+            throw XCTSkip("Apple Intelligence isn't available on this simulator")
+        }
+        field.tap()
+        field.typeText("flat white at Prufrock Coffee with Asha yesterday")
+        app.buttons["writeItRead"].tap()
+        let name = app.textFields["writtenName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 60), "The sentence wasn't read into a draft")
+        XCTAssertTrue((name.value as? String ?? "").contains("Prufrock"), name.value as? String ?? "")
+        attachScreenshot(of: app, named: "written-draft")
+        app.buttons["writtenSeal"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["journalEntry"].firstMatch.waitForExistence(timeout: 10))
+    }
+}
