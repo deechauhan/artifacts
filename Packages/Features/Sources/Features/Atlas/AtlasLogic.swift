@@ -35,7 +35,17 @@ enum AtlasLogic {
 
     /// The line over the map: how much of the world is inked, or a ghost line before the first
     /// stamp (never a bare "0").
-    static func headline(visited count: Int, isFiltered: Bool = false, worldTotal: Int = DrawerSummary.worldCountries) -> String {
+    static func headline(
+        visited count: Int,
+        isFiltered: Bool = false,
+        through year: Int? = nil,
+        worldTotal: Int = DrawerSummary.worldCountries,
+    ) -> String {
+        if let year {
+            // Through the years (#320): where you'd been by then.
+            guard count > 0 else { return "By \(year): nowhere yet" }
+            return "By \(year): \(PassportSpreadCard.title(count: count, worldTotal: worldTotal))"
+        }
         guard count > 0 else {
             return isFiltered ? "Nothing matches these filters" : "Your countries will fill with ink here"
         }
