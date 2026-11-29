@@ -173,7 +173,8 @@ struct SealStep: View {
                 }
                 EntryPhotosField(
                     thumbnails: savouring.photos.enumerated().map { index, photo in
-                        PhotoThumbnail(id: "picked-\(index)", data: photo.thumbnailData)
+                        let full = photo.imageData
+                        return PhotoThumbnail(id: "picked-\(index)", data: photo.thumbnailData, takenAt: photo.takenAt) { full }
                     },
                     onAdd: { savouring.photos += $0 },
                     onRemove: { thumbnail in

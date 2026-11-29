@@ -19,6 +19,7 @@ struct EntryPhotosField: View {
 
     @State private var picked: [PhotosPickerItem] = []
     @State private var isProcessing = false
+    @State private var viewing: PhotoViewerRequest?
 
     /// The most photos picked in one go.
     static let maximumPick = 10
@@ -50,6 +51,7 @@ struct EntryPhotosField: View {
                 }
             }
         }
+        .photoViewer($viewing)
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }
             picked = []
@@ -64,6 +66,13 @@ struct EntryPhotosField: View {
                 .scaledToFill()
                 .frame(width: 72, height: 72)
                 .clipShape(RoundedRectangle(cornerRadius: Radius.small))
+                .contentShape(Rectangle())
+                // Tap to see it full size (#298).
+                .onTapGesture { view(thumbnail) }
+                .accessibilityLabel("Photo")
+                .accessibilityAddTraits([.isImage, .isButton])
+                .accessibilityHint("Opens it full size")
+                .accessibilityAction { view(thumbnail) }
             Button {
                 onRemove(thumbnail)
             } label: {
@@ -76,6 +85,10 @@ struct EntryPhotosField: View {
             .accessibilityLabel("Remove photo")
         }
         .accessibilityIdentifier("entryPhoto")
+    }
+
+    private func view(_ thumbnail: PhotoThumbnail) {
+        viewing = PhotoViewerRequest(photos: thumbnails.map(ViewablePhoto.init), start: thumbnail.id)
     }
 
     /// Loads and processes the picked photos away from the main actor.
@@ -100,6 +113,10 @@ struct EntryPhotosField: View {
 struct PhotoThumbnail: Identifiable {
     let id: String
     let data: Data
+    /// When it was taken, for the full-size viewer (#298).
+    var takenAt: Date?
+    /// The full-size copy, for the viewer; nil shows the thumbnail.
+    var full: (@MainActor () -> Data?)?
 
     var image: Image {
         #if canImport(UIKit)
