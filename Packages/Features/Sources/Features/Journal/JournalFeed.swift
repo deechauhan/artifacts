@@ -2,33 +2,99 @@ import DesignSystem
 import Model
 import SwiftUI
 
-/// The Journal once there are entries: every keepsake you've sealed, newest first, a month at a
-/// time under an italic masthead. Months and cards are built lazily, so a feed of thousands scrolls
-/// as smoothly as a short one.
+/// The Journal once there are entries (#323, calmer): the newest month in full under its
+/// italic masthead, and each earlier month folded into a chip that says what it held and opens it.
+/// Months and cards are built lazily, so a feed of thousands scrolls as smoothly as a short one.
 struct JournalFeed: View {
     let months: [JournalMonth]
+    /// Earlier months opened from their chips.
+    @State private var opened: Set<String> = []
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: Spacing.xl, pinnedViews: []) {
-            ForEach(months) { month in
-                Section {
-                    ForEach(Array(month.entries.enumerated()), id: \.element.id) { index, entry in
-                        if let item = entry.item, let collection = item.collection {
-                            NavigationLink {
-                                ItemDetailScreen(item: item)
-                            } label: {
-                                EntryCard(entry: entry, item: item, collection: collection)
+            ForEach(Array(months.enumerated()), id: \.element.id) { index, month in
+                if index == 0 || opened.contains(month.id) {
+                    Section {
+                        entries(of: month)
+                        if index > 0 {
+                            Button("Fold \(MonthMasthead.title(of: month))", systemImage: "chevron.up") {
+                                withAnimation(Motion.morph) { _ = opened.remove(month.id) }
                             }
-                            .buttonStyle(.plain)
-                            .paperTilt(index.isMultiple(of: 2) ? -1 : 1)
-                            .accessibilityIdentifier("journalEntry")
+                            .typeToken(.callout)
+                            .tint(Palette.brand.color)
+                            .accessibilityIdentifier("journalFoldMonth")
                         }
+                    } header: {
+                        MonthMasthead(month: month)
                     }
-                } header: {
-                    MonthMasthead(month: month)
+                } else {
+                    MonthChip(month: month) {
+                        withAnimation(Motion.morph) { _ = opened.insert(month.id) }
+                    }
                 }
             }
         }
+    }
+
+    private func entries(of month: JournalMonth) -> some View {
+        ForEach(Array(month.entries.enumerated()), id: \.element.id) { index, entry in
+            if let item = entry.item, let collection = item.collection {
+                NavigationLink {
+                    ItemDetailScreen(item: item)
+                } label: {
+                    EntryCard(entry: entry, item: item, collection: collection)
+                }
+                .buttonStyle(.plain)
+                .paperTilt(index.isMultiple(of: 2) ? -1 : 1)
+                .accessibilityIdentifier("journalEntry")
+            }
+        }
+    }
+}
+
+/// An earlier month, folded (#323): its name in the serif, how many keepsakes and what they were,
+/// on one quiet line. Tap to open it.
+struct MonthChip: View {
+    let month: JournalMonth
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
+                Text(MonthMasthead.title(of: month))
+                    .font(.system(.title3, design: .serif).italic())
+                    .foregroundStyle(Palette.textPrimary.color)
+                Text(month.summary)
+                    .typeToken(.caption)
+                    .foregroundStyle(Palette.textSecondary.color)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Text(month.entries.count.formatted())
+                    .font(.system(.callout, design: .serif, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(Palette.brand.color)
+                Image(systemName: "chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.textSecondary.color)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, Spacing.large)
+            .padding(.vertical, Spacing.medium)
+            .background(Palette.surface.color, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(MonthMasthead.title(of: month)), \(JournalText.keepsakes(month.entries.count)): \(month.summary)")
+        .accessibilityHint("Opens the month")
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("journalMonthChip")
+    }
+}
+
+/// The Journal's words.
+enum JournalText {
+    /// "1 keepsake", "12 keepsakes".
+    static func keepsakes(_ count: Int) -> String {
+        count == 1 ? "1 keepsake" : "\(count) keepsakes"
     }
 }
 
@@ -36,9 +102,14 @@ struct JournalFeed: View {
 struct MonthMasthead: View {
     let month: JournalMonth
 
-    private var title: String {
+    /// "November", with the year once it isn't this year's.
+    static func title(of month: JournalMonth) -> String {
         let sameYear = Calendar.current.isDate(month.start, equalTo: .now, toGranularity: .year)
         return month.start.formatted(sameYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year())
+    }
+
+    private var title: String {
+        Self.title(of: month)
     }
 
     var body: some View {
