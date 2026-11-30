@@ -264,4 +264,40 @@ final class MemoriesUITests: UITestCase {
         sleep(2)
         attachScreenshot(of: app, named: "atlas-photo-stack")
     }
+
+    /// Photos without a place (#332): the simulator's 12 camera photos from May 2024 (no GPS, some
+    /// with Californian road signs) are a run to ask about, with a guess from what they show.
+    @MainActor
+    func testPhotosWithoutAPlaceAreGuessedAndKept() {
+        let app = launch(["-resetState", "-memories"])
+        answerHomeWithTheSuggestion(app)
+        startLooking(app)
+        XCTAssertTrue(app.staticTexts["memoryTitle"].waitForExistence(timeout: 120), "The scan found nothing")
+        app.buttons["memoriesButton"].tap()
+        let places = app.buttons["memoriesPlaces"]
+        for _ in 0 ..< 4 where !places.isHittable {
+            app.swipeUp()
+        }
+        places.tap()
+        let unplaced = labelled("12 photos without a place", in: app)
+        XCTAssertTrue(unplaced.waitForExistence(timeout: 30), "The camera photos aren't asked about")
+        let guess = app.staticTexts["placeGuess"]
+        let ask = app.buttons["placeWhere"]
+        XCTAssertTrue(guess.waitForExistence(timeout: 90) || ask.exists, "No guess and no way to say where")
+        attachScreenshot(of: app, named: "photos-without-a-place")
+        if guess.exists {
+            XCTAssertTrue(guess.label.contains("United States"), guess.label)
+            app.buttons["placeGuessYes"].tap()
+        } else {
+            ask.tap()
+            let search = app.searchFields["Country"]
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            search.tap()
+            search.typeText("United States")
+            app.buttons["home-US"].tap()
+        }
+        XCTAssertTrue(unplaced.waitForNonExistence(timeout: 10), "Keeping it didn't make it a trip")
+        XCTAssertTrue(app.buttons["placesCountry-US"].waitForExistence(timeout: 10), "The trip isn't among the places")
+        attachScreenshot(of: app, named: "photos-without-a-place-kept")
+    }
 }

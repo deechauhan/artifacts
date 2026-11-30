@@ -22,6 +22,8 @@ public struct UnplacedSpan: Sendable, Equatable, Identifiable {
     public let count: Int
     /// A few photos spread through it, to show.
     public let sampleIDs: [String]
+    /// More of them, spread through it, to read for where it was.
+    public var readIDs: [String] = []
     /// The nearest photos with a place just before and just after it (within `neighbourDays`),
     /// for guessing where it was.
     public var before: PhotoSighting?
@@ -38,6 +40,16 @@ public enum PlaceInference {
     public static let spanGap: TimeInterval = 36 * 3600
     /// The fewest photos worth asking about.
     public static let spanMinimum = 10
+    /// How many of a span's photos are read for where it was.
+    public static let readCount = 8
+
+    /// Up to `count` of `ids`, spread evenly from the first to the last.
+    static func spread(_ ids: [String], count: Int) -> [String] {
+        guard ids.count > count, count > 1 else { return Array(ids.prefix(count)) }
+        let step = Double(ids.count - 1) / Double(count - 1)
+        return (0 ..< count).map { ids[Int((Double($0) * step).rounded())] }
+    }
+
     /// How far either side of a span to look for a photo with a place.
     public static let neighbourDays = 7.0
 
@@ -96,12 +108,12 @@ public enum PlaceInference {
             }
         }
         return runs.filter { $0.count >= minimum }.map { run in
-            let step = Double(run.count - 1) / Double(VisitClusterer.sampleCount - 1)
-            let samples = (0 ..< VisitClusterer.sampleCount).map { run[Int((Double($0) * step).rounded())].id }
+            let samples = spread(run.map(\.id), count: VisitClusterer.sampleCount)
             let start = run[0].date
             let end = run[run.count - 1].date
             return UnplacedSpan(
                 id: run[0].id, start: start, end: end, count: run.count, sampleIDs: samples,
+                readIDs: spread(run.map(\.id), count: readCount),
                 before: anchors.last { $0.date <= start && start.timeIntervalSince($0.date) <= reach },
                 after: anchors.first { $0.date >= end && $0.date.timeIntervalSince(end) <= reach },
             )

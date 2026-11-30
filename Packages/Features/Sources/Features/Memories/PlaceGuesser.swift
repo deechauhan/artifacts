@@ -50,17 +50,22 @@ enum PlaceGuesser {
         let before = span.before.flatMap { catalog.country(at: $0.point) }
         let after = span.after.flatMap { catalog.country(at: $0.point) }
         let neighbours = neighbourGuess(before: before, after: after)
-        guard ModelJudge.isAvailable else { return neighbours }
 
+        // What a few of them show: Vision reads them whether or not the model is here.
         var text: [String] = []
         var labels: [String: Double] = [:]
-        for id in span.sampleIDs {
+        for id in span.readIDs.isEmpty ? span.sampleIDs : span.readIDs {
             for picture in await PhotoReader.pictures(id: id) {
                 let read = await PhotoReader.read(picture.image)
                 text += read.text
                 labels.merge(read.labels) { max($0, $1) }
             }
         }
+        // A sign that names the country (or a US state) settles it.
+        if let named = textGuess(text) {
+            return named
+        }
+        guard ModelJudge.isAvailable else { return neighbours }
         let scenery = labels.sorted { $0.value > $1.value }.prefix(10).map(\.key)
         let prompt = """
         Photos just before were in: \(before?.name ?? "unknown")
@@ -70,7 +75,7 @@ enum PlaceGuesser {
         """
         let session = LanguageModelSession(instructions: instructions)
         guard let reading = try? await session.respond(to: prompt, generating: Reading.self).content,
-              let country = catalog.search(reading.country).first
+              let country = country(named: reading.country)
         else { return neighbours }
         let written = text.joined(separator: " ").lowercased()
         let city = reading.city.trimmingCharacters(in: .whitespaces)
@@ -87,6 +92,61 @@ enum PlaceGuesser {
             reason: reading.reason.trimmingCharacters(in: .whitespacesAndNewlines),
             isGrounded: grounded,
         )
+    }
+
+    /// US states, which signs name more often than the country.
+    static let usStates: Set<String> = [
+        "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida",
+        "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine",
+        "maryland", "massachusetts", "michigan", "minnesota", "mississippi", "missouri", "montana", "nebraska",
+        "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio",
+        "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas",
+        "utah", "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming",
+    ]
+
+    /// A country the photos' own text names, or a US state's: quoted as the reason.
+    static func textGuess(_ text: [String]) -> PlaceGuess? {
+        for line in text {
+            let lower = " \(line.lowercased()) "
+            if usStates.contains(where: { lower.contains(" \($0) ") }) {
+                return PlaceGuess(
+                    countryCode: "US",
+                    city: nil,
+                    reason: "A sign in them says \u{201C}\(line)\u{201D}",
+                    isGrounded: true,
+                )
+            }
+            if let country = CountryCatalog.shared.countries
+                .first(where: { $0.name.count > 3 && lower.contains(" \($0.name.lowercased()) ") })
+            {
+                return PlaceGuess(
+                    countryCode: country.code,
+                    city: nil,
+                    reason: "A sign in them says \u{201C}\(line)\u{201D}",
+                    isGrounded: true,
+                )
+            }
+        }
+        return nil
+    }
+
+    /// The country a name means: its name or a common other one ("USA", "UK", "Holland"); never a
+    /// near miss, and nothing for an empty name.
+    static func country(named name: String) -> Country? {
+        let wanted = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            .replacingOccurrences(of: "the ", with: "")
+        guard !wanted.isEmpty else { return nil }
+        let aliases = [
+            "usa": "US", "us": "US", "u.s.": "US", "u.s.a.": "US", "america": "US", "united states of america": "US",
+            "uk": "GB", "u.k.": "GB", "britain": "GB", "great britain": "GB", "england": "GB", "scotland": "GB",
+            "wales": "GB", "northern ireland": "GB", "holland": "NL", "czechia": "CZ", "south korea": "KR",
+        ]
+        let catalog = CountryCatalog.shared
+        if let code = aliases[wanted] ?? (usStates.contains(wanted) ? "US" : nil) {
+            return catalog.country(code: code)
+        }
+        return catalog.countries.first { $0.name.lowercased() == wanted }
+            ?? catalog.search(wanted).first { $0.name.lowercased().hasPrefix(wanted) }
     }
 
     /// Your photos either side in one country: that's where you were.
@@ -107,5 +167,30 @@ enum PlaceGuesser {
         default:
             nil
         }
+    }
+}
+
+/// Which country each run of photos without a place was said to be in (#332), so it's counted
+/// among the places in your photos.
+struct KeptSpans {
+    private let defaults: UserDefaults
+    private let key = "memories.keptSpans"
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    func country(for span: String) -> String? {
+        (defaults.dictionary(forKey: key) as? [String: String])?[span]
+    }
+
+    func set(_ code: String, for span: String) {
+        var all = (defaults.dictionary(forKey: key) as? [String: String]) ?? [:]
+        all[span] = code
+        defaults.set(all, forKey: key)
+    }
+
+    func reset() {
+        defaults.removeObject(forKey: key)
     }
 }
