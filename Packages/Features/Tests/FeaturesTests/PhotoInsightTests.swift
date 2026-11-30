@@ -291,3 +291,13 @@ struct MemoriesQueueTests {
         #expect(insight.since == nil)
     }
 }
+
+/// What the scan says it's doing (#337).
+struct ScanActivityTests {
+    @Test func eachStepSaysWhatItsDoing() {
+        #expect(ScanActivity.reading(photo: 2, total: 3).words == "Reading photo 2 of 3")
+        #expect(ScanActivity.downloading(photo: 1, total: 3).words == "Downloading photo 1 of 3 from iCloud")
+        #expect(ScanActivity.askingMaps.words == "Asking Apple Maps what was nearby")
+        #expect(ScanActivity.askingModel.words == "Checking with Apple Intelligence")
+    }
+}

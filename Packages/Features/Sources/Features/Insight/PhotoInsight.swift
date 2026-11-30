@@ -62,6 +62,8 @@ final class PhotoInsight {
     private(set) var offPhone = 0
     /// Moments read from iCloud: downloaded, or from the phone's preview (#306).
     private(set) var fromICloud = 0
+    /// What it's doing right now (#337).
+    private(set) var activity: ScanActivity?
     /// How many times MapKit and the model were asked.
     private(set) var placeLookups = 0
     private(set) var modelCalls = 0
@@ -106,6 +108,8 @@ final class PhotoInsight {
         phase = .looking
         var analyzer = MomentAnalyzer()
         analyzer.downloads = await CloudPhotos.mayDownload()
+        analyzer.report = { [weak self] activity in self?.activity = activity }
+        defer { activity = nil }
         for moment in moments {
             if stopRequested {
                 break

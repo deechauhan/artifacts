@@ -25,21 +25,14 @@ struct MomentAnalyzer {
     private var places = PlaceCache()
     /// Whether photos kept only in iCloud may be downloaded to read (#306).
     var downloads = false
+    /// Told what it's doing, step by step, to say so while it looks (#337).
+    var report: (@MainActor @Sendable (ScanActivity) -> Void)?
 
     mutating func analyze(_ moment: PhotoMoment) async -> Analysis {
-        var evidence = MomentEvidence()
-        var readAny = false
-        var fromICloud = false
-        for id in moment.samples() {
-            // A photo is one picture; a video, a few frames of it (#299).
-            for picture in await PhotoReader.pictures(id: id, download: downloads) {
-                readAny = true
-                fromICloud = fromICloud || picture.source != .onPhone
-                let read = await PhotoReader.read(picture.image)
-                evidence.labels.merge(read.labels) { max($0, $1) }
-                evidence.text += read.text
-            }
-        }
+        let read = await read(moment)
+        var evidence = read.evidence
+        let fromICloud = read.fromICloud
+        let readAny = read.readAny
         guard readAny else { return Analysis(outcome: .offPhone) }
 
         var result = Analysis(outcome: .nothing, fromICloud: fromICloud)
@@ -49,6 +42,7 @@ struct MomentAnalyzer {
                 evidence.places = cached
             } else {
                 result.askedMaps = true
+                await report?(.askingMaps)
                 evidence.places = await NearbyPlaces.around(moment.centre)
                 places[moment.centre] = evidence.places
                 // MapKit limits how often an app may ask: stay well under it.
@@ -59,6 +53,9 @@ struct MomentAnalyzer {
         var model: MomentGuess?
         var modelAsked = false
         if worthAsking || rules != nil {
+            if ModelJudge.isAvailable {
+                await report?(.askingModel)
+            }
             switch await ModelJudge.judge(evidence, at: moment.start) {
             case .unavailable, .failed:
                 break
@@ -74,6 +71,38 @@ struct MomentAnalyzer {
         )
         return result
     }
+
+    /// What a few of the moment's photos show, and any text in them.
+    private func read(_ moment: PhotoMoment) async -> Reading {
+        var evidence = MomentEvidence()
+        var readAny = false
+        var fromICloud = false
+        let samples = moment.samples()
+        for (index, id) in samples.enumerated() {
+            await report?(.reading(photo: index + 1, total: samples.count))
+            let report = report
+            let downloading: @Sendable () -> Void = {
+                Task { @MainActor in report?(.downloading(photo: index + 1, total: samples.count)) }
+            }
+            // A photo is one picture; a video, a few frames of it (#299).
+            for picture in await PhotoReader.pictures(id: id, download: downloads, onDownload: downloading) {
+                readAny = true
+                fromICloud = fromICloud || picture.source != .onPhone
+                await report?(.readingText)
+                let read = await PhotoReader.read(picture.image)
+                evidence.labels.merge(read.labels) { max($0, $1) }
+                evidence.text += read.text
+            }
+        }
+        return Reading(evidence: evidence, readAny: readAny, fromICloud: fromICloud)
+    }
+
+    /// What reading a moment's photos came to.
+    private struct Reading {
+        let evidence: MomentEvidence
+        let readAny: Bool
+        let fromICloud: Bool
+    }
 }
 
 /// Places already looked up, by point rounded to about 50 m, so a café visited twice is asked
@@ -88,5 +117,26 @@ struct PlaceCache {
 
     private static func key(_ point: GeoPoint) -> String {
         String(format: "%.4f,%.4f", point.latitude, point.longitude)
+    }
+}
+
+/// What the scan is doing right now (#337), said under its progress so a slow moment isn't a
+/// mystery: reading photos, downloading from iCloud, reading what's in them, asking Apple Maps or
+/// Apple Intelligence.
+enum ScanActivity: Equatable, Sendable {
+    case reading(photo: Int, total: Int)
+    case downloading(photo: Int, total: Int)
+    case readingText
+    case askingMaps
+    case askingModel
+
+    var words: String {
+        switch self {
+        case let .reading(photo, total): "Reading photo \(photo) of \(total)"
+        case let .downloading(photo, total): "Downloading photo \(photo) of \(total) from iCloud"
+        case .readingText: "Reading what's in it, and any text"
+        case .askingMaps: "Asking Apple Maps what was nearby"
+        case .askingModel: "Checking with Apple Intelligence"
+        }
     }
 }
