@@ -38,13 +38,13 @@ enum AtlasLogic {
     static func headline(
         visited count: Int,
         isFiltered: Bool = false,
-        through year: Int? = nil,
+        through label: String? = nil,
         worldTotal: Int = DrawerSummary.worldCountries,
     ) -> String {
-        if let year {
-            // Through the years (#320): where you'd been by then.
-            guard count > 0 else { return "By \(year): nowhere yet" }
-            return "By \(year): \(PassportSpreadCard.title(count: count, worldTotal: worldTotal))"
+        if let label {
+            // Through time (#320, #338): where you'd been by then.
+            guard count > 0 else { return "By \(label): nowhere yet" }
+            return "By \(label): \(PassportSpreadCard.title(count: count, worldTotal: worldTotal))"
         }
         guard count > 0 else {
             return isFiltered ? "Nothing matches these filters" : "Your countries will fill with ink here"

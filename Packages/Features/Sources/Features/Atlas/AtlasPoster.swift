@@ -14,6 +14,8 @@ struct AtlasPosterView: View {
     let routes: [AtlasRoute]
     let trips: Int
     let theme: AtlasTheme
+    /// Through time (#338): the date it shows, large.
+    var caption: String?
 
     /// The card, in points (1080 by 1350 at 3x).
     static let size = CGSize(width: 360, height: 450)
@@ -49,6 +51,11 @@ struct AtlasPosterView: View {
             }
             .frame(height: 280)
             VStack(spacing: Spacing.xxs) {
+                if let caption {
+                    Text(caption)
+                        .font(.system(size: 30, weight: .bold, design: .serif))
+                        .foregroundStyle(ink)
+                }
                 Text(AtlasLogic.headline(visited: visited.count))
                     .font(.system(.title2, design: .serif, weight: .semibold))
                     .foregroundStyle(ink)

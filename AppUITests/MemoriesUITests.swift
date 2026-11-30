@@ -253,10 +253,9 @@ final class MemoriesUITests: UITestCase {
         }
         done.tap()
         app.tabBars.buttons["Atlas"].tap()
-        let style = app.buttons["atlasStyleMenu"]
-        XCTAssertTrue(style.waitForExistence(timeout: 10))
-        style.tap()
-        app.buttons["Map"].tap()
+        let unroll = app.buttons["atlasUnroll"]
+        XCTAssertTrue(unroll.waitForExistence(timeout: 10))
+        unroll.tap()
         let pinned = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == 'atlasCluster' OR identifier == 'atlasPin'"),
         ).firstMatch
