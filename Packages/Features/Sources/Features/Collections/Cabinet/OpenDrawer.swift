@@ -22,6 +22,8 @@ struct OpenDrawer: View {
     @State private var isAddingByHand = false
     @State private var isReordering = false
     @State private var isSpread = false
+    /// The drawer's places on a map.
+    @State private var isShowingMap = false
     /// The card at the front of the riffle.
     @State private var front = 0
     /// The keepsake lifted out of the riffle into its item page.
@@ -37,10 +39,10 @@ struct OpenDrawer: View {
     /// Opens the drawer with its riffle at `startItem`'s card (from a lucky dip), or at the front.
     init(collection: ExperienceCollection, startItem: Item? = nil) {
         self.collection = collection
-        let start = startItem.flatMap {
-            RiffleIndex.make(items: collection.items ?? [], mode: collection.ratingMode).index(of: $0)
-        }
-        _front = State(initialValue: start ?? 0)
+        let index = RiffleIndex.make(items: collection.items ?? [], mode: collection.ratingMode)
+        // A drawer opens on its newest (or best) keepsake, not the card that heads its first year.
+        let first = index.cards.firstIndex { $0.item != nil } ?? 0
+        _front = State(initialValue: startItem.flatMap { index.index(of: $0) } ?? first)
     }
 
     private var items: [Item] {
@@ -59,6 +61,11 @@ struct OpenDrawer: View {
 
     private var showsSpread: Bool {
         !hasRiffle || isSpread
+    }
+
+    /// How many of its things have a place to pin (not Countries: those are the Atlas's ink).
+    private var placedCount: Int {
+        collection.kind == .countries ? 0 : DrawerMapScreen.placed(in: collection).count
     }
 
     var body: some View {
@@ -89,12 +96,17 @@ struct OpenDrawer: View {
             }
         }
         .simultaneousGesture(pinch, including: hasRiffle ? .all : .subviews)
-        .background(Palette.background.color)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Paper all the way to the edges, under the bars too.
+        .background(Palette.background.color.ignoresSafeArea())
         .navigationTitle(collection.name)
         .navigationBarTitleDisplayModeInline()
         .toolbar { toolbar }
         .claimsDrawer(collection)
         .confirmsItemDeletion($deleting)
+        .navigationDestination(isPresented: $isShowingMap) {
+            DrawerMapScreen(collection: collection)
+        }
         .navigationDestination(item: $lifted) { item in
             ItemDetailScreen(item: item)
                 .zoomTransition(id: item.id.uuidString, in: cardZoom)
@@ -117,6 +129,8 @@ struct OpenDrawer: View {
         }
     }
 
+    /// Two or three buttons, so the drawer's name fits: how it's laid out, and everything you
+    /// can do to it under one menu.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
@@ -129,20 +143,30 @@ struct OpenDrawer: View {
                 }
                 .accessibilityIdentifier("drawerSpread")
             }
-            // Only filled drawers have something to share.
-            if ShareContent(collection: collection) != nil {
-                Button("Share", systemImage: "square.and.arrow.up") { isSharing = true }
-                    .accessibilityIdentifier("drawerShare")
+            Menu {
+                // Only filled drawers have something to share.
+                if ShareContent(collection: collection) != nil {
+                    Button("Share", systemImage: "square.and.arrow.up") { isSharing = true }
+                        .accessibilityIdentifier("drawerShare")
+                }
+                // Ranked drawers can be re-ordered by hand (#41).
+                if collection.ratingMode == .ranked, items.count > 1 {
+                    Button("Re-order", systemImage: "arrow.up.arrow.down") { isReordering = true }
+                        .accessibilityIdentifier("drawerReorder")
+                }
+                if placedCount > 0 {
+                    Button("Show on the map", systemImage: "map") { isShowingMap = true }
+                        .accessibilityIdentifier("drawerShowMap")
+                }
+                Button("Add by hand", systemImage: "square.and.pencil") { isAddingByHand = true }
+                    .accessibilityIdentifier("drawerAddByHand")
+                Divider()
+                Button("Customise", systemImage: "slider.horizontal.3") { isCustomising = true }
+                    .accessibilityIdentifier("drawerCustomise")
+            } label: {
+                Label("More", systemImage: "ellipsis")
             }
-            // Ranked drawers can be re-ordered by hand (#41).
-            if collection.ratingMode == .ranked, items.count > 1 {
-                Button("Re-order", systemImage: "arrow.up.arrow.down") { isReordering = true }
-                    .accessibilityIdentifier("drawerReorder")
-            }
-            Button("Add by hand", systemImage: "square.and.pencil") { isAddingByHand = true }
-                .accessibilityIdentifier("drawerAddByHand")
-            Button("Customise", systemImage: "slider.horizontal.3") { isCustomising = true }
-                .accessibilityIdentifier("drawerCustomise")
+            .accessibilityIdentifier("drawerMore")
         }
     }
 
@@ -169,6 +193,9 @@ struct OpenDrawer: View {
                 // Countries is a checklist against the world: its progress and stamp pad lead.
                 if collection.kind == .countries {
                     PassportPanel(collection: collection)
+                }
+                if placedCount > 0 {
+                    mapLink
                 }
                 if items.isEmpty {
                     if collection.kind != .countries {
@@ -205,6 +232,32 @@ struct OpenDrawer: View {
             }
             .padding(Spacing.large)
         }
+    }
+
+    /// "8 places on the map", at the top of the spread.
+    private var mapLink: some View {
+        Button {
+            isShowingMap = true
+        } label: {
+            HStack(spacing: Spacing.small) {
+                Image(systemName: "map")
+                    .foregroundStyle(Palette.brand.color)
+                    .accessibilityHidden(true)
+                Text(placedCount == 1 ? "1 place on the map" : "\(placedCount) places on the map")
+                    .typeToken(.callout)
+                    .foregroundStyle(Palette.textPrimary.color)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.textSecondary.color)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, Spacing.medium)
+            .padding(.vertical, Spacing.small + 2)
+            .background(Palette.surface.color, in: RoundedRectangle(cornerRadius: Radius.medium))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("drawerMapLink")
     }
 
     /// A card tapped in the spread: back to the riffle at that card, or its page without one.

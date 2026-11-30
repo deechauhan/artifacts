@@ -35,6 +35,8 @@ public struct AppShellView: View {
     @State private var hand = HandState()
     @State private var pillFrame = PillFrame()
     @State private var currentDrawer = CurrentDrawer()
+    /// "Show on the Atlas" from a thing's page: switches to the Atlas, which shows it.
+    @State private var atlasRequest = AtlasRequest()
     /// "Savoured in 6.4 s · it's in your Cafés drawer", for a few seconds after sealing.
     @State private var toast: String?
 
@@ -48,7 +50,6 @@ public struct AppShellView: View {
                 }
             }
         }
-        .tint(Palette.brand.color)
         .quickLogAccessory(pill)
         .overlay { handOverlay }
         .overlay {
@@ -89,6 +90,20 @@ public struct AppShellView: View {
             EntryDetailsSheet(entryID: entry.id)
         }
         .environment(currentDrawer)
+        .environment(atlasRequest)
+        .onChange(of: atlasRequest.pending) { _, place in
+            if place != nil {
+                selectedTabRaw = AppTab.atlas.rawValue
+            }
+        }
+        // Outermost, so the sheets presented from here (quick-log, an entry's details) are plum
+        // too, not system blue.
+        .tint(Palette.brand.color)
+        .task {
+            // The globe's outlines take a moment to build: build them off the main thread now,
+            // so opening the Atlas or the Countries drawer doesn't stall on them later.
+            await Task.detached(priority: .utility) { _ = InkGlobeWorld.shared }.value
+        }
     }
 
     /// The drawer you're in on the Collections tab: a tap on the pill draws its blank (#259).

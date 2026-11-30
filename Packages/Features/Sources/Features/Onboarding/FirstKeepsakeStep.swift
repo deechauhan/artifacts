@@ -51,7 +51,7 @@ struct FirstKeepsakeStep: View {
             .pickerStyle(.segmented)
             .accessibilityIdentifier("firstKeepsakeKind")
             TextField(choice.suggestion, text: $name)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.paper)
                 .accessibilityIdentifier("firstKeepsakeName")
             preview
                 .overlay(alignment: .bottomTrailing) {

@@ -86,8 +86,17 @@ struct RiffleIndex {
                 spoken: "No. \(index + 1), \(item.name)",
             )
         }
-        let marks = cards.indices.map { RiffleMark(label: "No. \($0 + 1)", cardIndex: $0) }
-        return RiffleIndex(cards: cards, marks: thinned(marks))
+        let marks = rankedMarks(count: cards.count).map { RiffleMark(label: "No. \($0)", cardIndex: $0 - 1) }
+        return RiffleIndex(cards: cards, marks: marks)
+    }
+
+    /// The ranks the rail labels: every one in a short drawer; in a longer one No. 1 and then round
+    /// numbers (5, 10, 15… or 10, 20, 30…), never "No. 1, 3, 5".
+    static func rankedMarks(count: Int) -> [Int] {
+        guard count > maximumMarks else { return Array(stride(from: 1, through: count, by: 1)) }
+        let steps = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000]
+        let step = steps.first { count / $0 + 1 <= maximumMarks } ?? max(count / (maximumMarks - 1), 1)
+        return [1] + Array(stride(from: step, through: count, by: step))
     }
 
     private static func log(_ items: [Item], calendar: Calendar) -> RiffleIndex {

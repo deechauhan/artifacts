@@ -148,9 +148,14 @@ struct GlobeRenderer {
     /// A stamp landing on `code`: the rubber's ring thunks down (1.4× to 1) on the country's
     /// middle, then ink floods out from it while a fainter ring spreads and fades. A plain fade
     /// under Reduce Motion.
-    func drawBloom(in context: GraphicsContext, code: String, progress: Double, reduceMotion: Bool) {
+    func drawBloom(
+        in context: GraphicsContext,
+        code: String,
+        progress: Double,
+        reduceMotion: Bool,
+        ink: Color = Palette.brand.color,
+    ) {
         guard let country = world.country(code: code), let path = outline(country) else { return }
-        let ink = Palette.brand.color
         let fill = FillStyle(eoFill: true)
         if reduceMotion {
             var faded = context

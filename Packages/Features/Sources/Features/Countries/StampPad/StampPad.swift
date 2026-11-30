@@ -227,7 +227,7 @@ struct StampPad: View {
 
     private var search: some View {
         TextField("Find a country, Return stamps it", text: $query)
-            .textFieldStyle(.roundedBorder)
+            .textFieldStyle(.paper)
             .autocorrectionDisabled()
             .submitLabel(.done)
             .onChange(of: query) { fly(to: query) }

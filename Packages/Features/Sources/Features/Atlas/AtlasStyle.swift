@@ -35,7 +35,8 @@ enum AtlasStyle: String, CaseIterable, Identifiable {
 enum AtlasTheme: String, CaseIterable, Identifiable {
     /// Paper countries on a paper sea, plum ink: the stamp pad's globe.
     case paper
-    /// A plum globe in the dark, countries you've been to glowing lilac.
+    /// A globe in the dark in the app's ink (plum unless another is chosen), countries you've been
+    /// to glowing in its light shade.
     case night
     /// A blue sea and sandy land, plum ink.
     case ocean
@@ -62,7 +63,7 @@ enum AtlasTheme: String, CaseIterable, Identifiable {
         switch self {
         case .night:
             AnyShapeStyle(RadialGradient(
-                colors: [Palette.aubergineTop.color, Color(hex: "#0E0612")],
+                colors: [Color(hex: InkStore.shared.ink.night.backdrop), Color(hex: "#0B080E")],
                 center: .center, startRadius: 40, endRadius: 600,
             ))
         case .ocean:
@@ -82,14 +83,7 @@ enum AtlasTheme: String, CaseIterable, Identifiable {
         case .paper:
             .paper
         case .night:
-            GlobeColours(
-                sea: Color(hex: "#2A1036"),
-                land: Color(hex: "#4B2A5E"),
-                edge: Color(hex: "#2A1036"),
-                rim: Color.white.opacity(0.35),
-                shade: Color.black.opacity(0.35),
-                visited: { _ in Color(hex: "#D9B8F2") },
-            )
+            Self.night(InkStore.shared.ink)
         case .ocean:
             GlobeColours(
                 sea: Color(hex: "#A9D3E0"),
@@ -109,6 +103,20 @@ enum AtlasTheme: String, CaseIterable, Identifiable {
                 visited: { Self.popInk(for: $0) },
             )
         }
+    }
+
+    /// Night in `ink`: its dark sea and land, and countries you've been to in its light shade.
+    static func night(_ ink: AccentInk) -> GlobeColours {
+        let shade = ink.brand.dark
+        let visited = Color(red: shade.red, green: shade.green, blue: shade.blue)
+        return GlobeColours(
+            sea: Color(hex: ink.night.sea),
+            land: Color(hex: ink.night.land),
+            edge: Color(hex: ink.night.sea),
+            rim: Color.white.opacity(0.35),
+            shade: Color.black.opacity(0.35),
+            visited: { _ in visited },
+        )
     }
 
     /// Bright inks for Pop, one per country, the same every time.

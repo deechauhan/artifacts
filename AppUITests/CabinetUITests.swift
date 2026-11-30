@@ -100,10 +100,8 @@ final class CabinetUITests: UITestCase {
 
         // Share the top cafés straight from the open drawer.
         openDrawer(app, "Cafés")
-        let share = app.buttons["drawerShare"]
-        XCTAssertTrue(share.waitForExistence(timeout: 5), "Share missing from a filled drawer")
         attachScreenshot(of: app, named: "open-drawer-toolbar")
-        share.tap()
+        drawerAction(app, "Share")
         XCTAssertTrue(app.descendants(matching: .any)["shareCardPreview"].waitForExistence(timeout: 15))
         // Close it with its Done button: a swipe over the card can scroll it instead of closing.
         app.buttons["shareCardDone"].tap()
@@ -118,8 +116,8 @@ final class CabinetUITests: UITestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["Collections"].waitForExistence(timeout: 10))
         openDrawer(app, "Restaurants")
-        XCTAssertTrue(app.buttons["drawerCustomise"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["drawerShare"].exists)
+        XCTAssertTrue(drawerOffers(app, "Customise"))
+        XCTAssertFalse(drawerOffers(app, "Share"), "An empty drawer offered to share")
     }
 
     @MainActor
@@ -153,7 +151,7 @@ final class CabinetUITests: UITestCase {
 
         // A café search can't find: written in by hand, with a pin on the map.
         openDrawer(app, "Cafés")
-        app.buttons["drawerAddByHand"].tap()
+        drawerAction(app, "Add by hand")
         let name = app.textFields["manualItemName"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         let add = app.buttons["manualItemSave"]
@@ -176,7 +174,7 @@ final class CabinetUITests: UITestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["Collections"].waitForExistence(timeout: 10))
         openDrawer(app, "Films")
-        app.buttons["drawerAddByHand"].tap()
+        drawerAction(app, "Add by hand")
         XCTAssertTrue(app.textFields["manualItemName"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.descendants(matching: .any)["manualItemMap"].exists)
     }
@@ -289,9 +287,7 @@ final class CabinetUITests: UITestCase {
         openDrawer(app, "Cafés")
 
         // The sample cafés rank Prufrock, Monmouth, Kaffeine, Workshop.
-        let reorder = app.buttons["drawerReorder"]
-        XCTAssertTrue(reorder.waitForExistence(timeout: 10), "No way to re-order a ranked drawer")
-        reorder.tap()
+        drawerAction(app, "Re-order")
         XCTAssertTrue(app.navigationBars["Re-order"].waitForExistence(timeout: 10))
         XCTAssertTrue(labelled("No. 1, Prufrock Coffee", in: app).waitForExistence(timeout: 5))
         attachScreenshot(of: app, named: "ranked-reorder")
@@ -304,7 +300,7 @@ final class CabinetUITests: UITestCase {
         // It's saved: close and reopen.
         app.buttons["reorderDone"].tap()
         XCTAssertTrue(app.navigationBars["Re-order"].waitForNonExistence(timeout: 10))
-        app.buttons["drawerReorder"].tap()
+        drawerAction(app, "Re-order")
         XCTAssertTrue(labelled("No. 1, Monmouth", in: app).waitForExistence(timeout: 10))
     }
 

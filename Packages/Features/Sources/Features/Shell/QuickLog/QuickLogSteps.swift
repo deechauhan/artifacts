@@ -147,7 +147,7 @@ struct SealStep: View {
             TextField("A note to your future self", text: $savouring.note, axis: .vertical)
                 .font(.system(.body, design: .serif).italic())
                 .lineLimit(1 ... 4)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.paper)
                 .accessibilityIdentifier("quickLogNote")
             Button {
                 showsDetails.toggle()

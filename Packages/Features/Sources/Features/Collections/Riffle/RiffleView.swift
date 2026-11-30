@@ -42,10 +42,6 @@ struct RiffleView: View {
 
     var body: some View {
         VStack(spacing: Spacing.small) {
-            Text("Thumb down to flip · tap the front one to lift it out")
-                .font(.system(.footnote, design: .serif).italic())
-                .foregroundStyle(Palette.textSecondary.color)
-                .accessibilityHidden(true)
             HStack(alignment: .bottom, spacing: Spacing.small) {
                 stack
                 if showsRail {
@@ -55,6 +51,9 @@ struct RiffleView: View {
             .padding(.horizontal, Spacing.large)
             DrawerLip(collection: collection, shut: shut)
                 .padding(.horizontal, Spacing.medium)
+            // Under the drawer, where nothing stands over it, and only until it's learned.
+            GestureHint("Thumb down to flip · tap the front one to lift it out", key: "riffle")
+                .padding(.horizontal, Spacing.large)
         }
         .padding(.bottom, Spacing.medium)
         .detentHaptic(trigger: detents)

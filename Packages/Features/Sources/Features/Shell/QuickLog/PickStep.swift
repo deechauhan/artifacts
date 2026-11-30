@@ -134,7 +134,7 @@ struct PickStep: View {
                     .accessibilityIdentifier("findOnMap")
             }
             TextField("What was it?", text: $query)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.paper)
                 .font(.system(.title3, design: .serif))
                 .autocorrectionDisabled()
                 .focused($focused)

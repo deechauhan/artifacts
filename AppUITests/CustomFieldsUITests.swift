@@ -10,9 +10,7 @@ final class CustomFieldsUITests: UITestCase {
         openDrawer(app, "Films")
 
         // Customise: add a text field called Seat.
-        let customise = app.buttons["drawerCustomise"]
-        XCTAssertTrue(customise.waitForExistence(timeout: 10))
-        customise.tap()
+        drawerAction(app, "Customise")
         // The form is a lazy list: "Your fields" isn't in it until it has scrolled that far.
         let add = app.buttons["addFieldButton"]
         XCTAssertTrue(app.buttons["saveCollectionButton"].waitForExistence(timeout: 10))

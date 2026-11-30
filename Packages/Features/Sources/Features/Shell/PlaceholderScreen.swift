@@ -16,6 +16,9 @@ struct SettingsScreen: View {
                     }
                     .accessibilityIdentifier("aboutLink")
                 }
+                Section("Ink") {
+                    InkPicker()
+                }
                 Section("Your data") {
                     NavigationLink {
                         ExportBackupView()
@@ -61,11 +64,14 @@ struct SettingsScreen: View {
                     }
                     .accessibilityIdentifier("deleteDataLink")
                 }
-                Section("Developer") {
-                    NavigationLink("Design catalogue") {
-                        DesignCatalogView()
+                #if DEBUG
+                    // Only in builds from Xcode: not something to show people on TestFlight.
+                    Section("Developer") {
+                        NavigationLink("Design catalogue") {
+                            DesignCatalogView()
+                        }
                     }
-                }
+                #endif
             }
             .scrollContentBackground(.hidden)
             .background(Palette.background.color)

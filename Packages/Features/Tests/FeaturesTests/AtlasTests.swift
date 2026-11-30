@@ -434,7 +434,10 @@ struct AtlasRingCacheTests {
         #expect(AtlasRingCache.countriesHeld == 1)
         #expect(first.count == second.count)
         #expect(first.first?.first?.latitude == second.first?.first?.latitude)
-        #expect(first.count == AtlasLogic.rings(of: japan).count)
+        #expect(first.count == AtlasLogic.mapRings(of: japan).count)
+        // Japan's tiny islands are left out of the map's ink; its main islands stay.
+        #expect(first.count < AtlasLogic.rings(of: japan).count)
+        #expect(first.count >= 4)
         AtlasRingCache.clear()
         #expect(AtlasRingCache.countriesHeld == 0)
     }

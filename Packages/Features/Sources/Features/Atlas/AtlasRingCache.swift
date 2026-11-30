@@ -18,7 +18,7 @@ enum AtlasRingCache {
         if let cached = rings[country.code] {
             return cached
         }
-        let built = AtlasLogic.rings(of: country)
+        let built = AtlasLogic.mapRings(of: country)
         rings[country.code] = built
         return built
     }

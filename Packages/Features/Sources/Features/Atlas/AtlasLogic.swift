@@ -60,6 +60,43 @@ enum AtlasLogic {
             .map { ring in ring.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) } }
     }
 
+    /// The outlines Apple's map inks (#339): islands too small to see at a country's scale left
+    /// out (its biggest outline is always kept, so a small country still shows), and points
+    /// closer than about 2 km merged. Every ring is an overlay of its own, and thousands of them
+    /// (Canada and Indonesia have hundreds) stalled the map each time it was handed new ink.
+    static func mapRings(of country: Country, minimumArea: Double = 0.05, step: Double = 0.02) -> [[CLLocationCoordinate2D]] {
+        let outlines = country.outlines
+        guard let largest = outlines.indices.max(by: { boxArea(outlines[$0]) < boxArea(outlines[$1]) }) else { return [] }
+        return outlines.indices.compactMap { index -> [CLLocationCoordinate2D]? in
+            let ring = outlines[index]
+            guard index == largest || boxArea(ring) >= minimumArea else { return nil }
+            var kept: [CLLocationCoordinate2D] = []
+            kept.reserveCapacity(ring.count)
+            for point in ring {
+                if let last = kept.last, abs(last.latitude - point.latitude) < step,
+                   abs(last.longitude - point.longitude) < step
+                {
+                    continue
+                }
+                kept.append(CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
+            }
+            return kept.count >= 3 ? kept : nil
+        }
+    }
+
+    /// A ring's bounding box, in square degrees.
+    private static func boxArea(_ ring: [GeoPoint]) -> Double {
+        guard let first = ring.first else { return 0 }
+        var box = (west: first.longitude, east: first.longitude, south: first.latitude, north: first.latitude)
+        for point in ring {
+            box.west = min(box.west, point.longitude)
+            box.east = max(box.east, point.longitude)
+            box.south = min(box.south, point.latitude)
+            box.north = max(box.north, point.latitude)
+        }
+        return (box.east - box.west) * (box.north - box.south)
+    }
+
     /// The country under a tap on the map, or nil over the open sea.
     static func country(at coordinate: CLLocationCoordinate2D, in catalog: CountryCatalog = .shared) -> Country? {
         catalog.country(at: GeoPoint(longitude: coordinate.longitude, latitude: coordinate.latitude))

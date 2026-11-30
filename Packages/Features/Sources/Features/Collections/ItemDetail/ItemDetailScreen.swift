@@ -50,10 +50,6 @@ struct ItemDetailScreen: View {
         item.entriesNewestFirst.flatMap { repository.photos(of: $0) }
     }
 
-    private var coverID: String? {
-        repository.coverPhoto(of: item)?.id.uuidString
-    }
-
     /// Opens the thing's photos full size, at `photo`.
     private func view(_ photos: [Photo], from photo: Photo) {
         viewing = PhotoViewerRequest(photos: photos.map(ViewablePhoto.init), start: photo.id.uuidString)
@@ -104,7 +100,12 @@ struct ItemDetailScreen: View {
     }
 
     private var page: some View {
-        List {
+        // Each is a fetch: worked out once a render, not again for every row that wants it.
+        let photos = photos
+        let rank = rank
+        let cover = repository.coverPhoto(of: item)
+        let entries = item.entriesNewestFirst
+        return List {
             Group {
                 if let collection {
                     ItemKeepsake(item: item, collection: collection, rank: rank.map { $0 + 1 })
@@ -112,33 +113,39 @@ struct ItemDetailScreen: View {
                         .overlay(alignment: .bottomTrailing) {
                             // Hanging below the keepsake, so it doesn't hide what's on it.
                             CoverPolaroid(item: item, side: 84)
-                                .photoViewerSource(id: coverID ?? "", in: photoNamespace)
+                                .photoViewerSource(id: cover?.id.uuidString ?? "", in: photoNamespace)
                                 .contentShape(Rectangle())
                                 .onTapGesture { viewCover() }
                                 .accessibilityAction(named: "Open the cover full size") { viewCover() }
                                 .offset(x: -Spacing.small, y: 56)
                         }
-                    header(collection)
+                    header(collection, rank: rank)
+                    // Where it is, and the way to it on the Atlas.
+                    ItemPlaceCard(item: item)
                     // A picture from Wikimedia Commons when it has no photo of its own (#282).
                     ThingPictureRow(item: item, hasOwnPhotos: !photos.isEmpty)
                 }
                 if !photos.isEmpty {
                     PhotoStrip(
                         photos: photos,
-                        coverID: repository.coverPhoto(of: item)?.id,
+                        coverID: cover?.id,
                         chosen: item.chosenCoverID != nil,
                         namespace: photoNamespace,
                         open: { view(photos, from: $0) },
                         setCover: { try? repository.setCover($0, for: item) },
                     )
                 }
-                ForEach(item.entriesNewestFirst) { entry in
-                    entryRow(entry)
-                }
             }
             .listRowInsets(EdgeInsets(top: Spacing.small, leading: Spacing.large, bottom: Spacing.small, trailing: Spacing.large))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
+            // The visits, newest first, as one thread of dots.
+            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                entryRow(entry, isFirst: index == 0, isLast: index == entries.count - 1)
+                    .listRowInsets(EdgeInsets(top: 0, leading: Spacing.large, bottom: 0, trailing: Spacing.large))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -166,11 +173,11 @@ struct ItemDetailScreen: View {
         }
     }
 
-    private func entryRow(_ entry: Entry) -> some View {
+    private func entryRow(_ entry: Entry, isFirst: Bool, isLast: Bool) -> some View {
         Button {
             editing = EditedEntry(id: entry.id)
         } label: {
-            EntryRow(entry: entry)
+            EntryRow(entry: entry, isFirst: isFirst, isLast: isLast)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("itemEntry")
@@ -200,31 +207,42 @@ struct ItemDetailScreen: View {
         withAnimation(Motion.animation(Motion.settle, reduceMotion: reduceMotion)) { undo = nil }
     }
 
-    private func header(_ collection: ExperienceCollection) -> some View {
+    /// Where it ranks or how it landed, how often, and where: under the keepsake, with room for
+    /// the polaroid hanging off its corner.
+    private func header(_ collection: ExperienceCollection, rank: Int?) -> some View {
         let stats = ItemStats(item: item, collection: collection, rank: rank)
         return VStack(alignment: .leading, spacing: Spacing.xs) {
-            if let rankLine = stats.rankLine {
-                Text(rankLine)
-                    .font(.system(.title3, design: .serif, weight: .semibold))
-                    .foregroundStyle(Palette.brand.color)
-                    .accessibilityIdentifier("itemRank")
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                if let rankLine = stats.rankLine {
+                    Text(rankLine)
+                        .font(.system(.title3, design: .serif, weight: .semibold))
+                        .foregroundStyle(Palette.brand.color)
+                        .accessibilityIdentifier("itemRank")
+                }
+                if let relish = stats.relish {
+                    Text(relish)
+                        .font(.system(.title3, design: .serif, weight: .semibold).italic())
+                        .foregroundStyle(Palette.brand.color)
+                        .accessibilityIdentifier("itemRelish")
+                }
             }
-            if let relish = stats.relish {
-                Text(relish)
-                    .font(.system(.title3, design: .serif, weight: .semibold))
-                    .foregroundStyle(Palette.brand.color)
-                    .accessibilityIdentifier("itemRelish")
-            }
+            MacronBar(progress: 1)
+                .frame(width: 28)
+                .accessibilityHidden(true)
             Text(stats.countLine)
                 .typeToken(.callout)
                 .foregroundStyle(Palette.textSecondary.color)
                 .accessibilityIdentifier("itemCount")
-            if let place = item.placeAddress {
+            // With a position, the address is under the map instead.
+            if let place = item.placeAddress, item.latitude == nil || collection.kind == .countries {
                 Label(place, systemImage: "mappin")
                     .typeToken(.caption)
                     .foregroundStyle(Palette.textSecondary.color)
             }
         }
+        .padding(.top, Spacing.small)
+        // Clear of the polaroid hanging off the keepsake's corner.
+        .padding(.trailing, 96)
     }
 }
 
@@ -259,9 +277,12 @@ private struct EditedEntry: Identifiable {
     let id: UUID
 }
 
-/// One encounter: when, how it landed, who with, and the start of the note.
+/// One encounter on the thread of visits: a dot, when, how it landed, who with, and the start of
+/// the note. The thread runs on to the next visit.
 private struct EntryRow: View {
     let entry: Entry
+    let isFirst: Bool
+    let isLast: Bool
 
     private var subtitle: String {
         var parts: [String] = []
@@ -279,26 +300,54 @@ private struct EntryRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xxs) {
-            Text(entry.date.formatted(date: .abbreviated, time: .omitted))
-                .font(.system(.headline, design: .serif))
-                .foregroundStyle(Palette.textPrimary.color)
-            if !subtitle.isEmpty {
-                Text(subtitle)
-                    .typeToken(.caption)
-                    .foregroundStyle(Palette.textSecondary.color)
-            }
-            if !entry.notes.isEmpty {
-                Text(entry.notes)
-                    .font(.system(.callout, design: .serif).italic())
+        HStack(alignment: .top, spacing: Spacing.medium) {
+            thread
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(entry.date.formatted(date: .abbreviated, time: .omitted))
+                    .font(.system(.headline, design: .serif))
                     .foregroundStyle(Palette.textPrimary.color)
-                    .lineLimit(2)
+                if !subtitle.isEmpty {
+                    Text(subtitle)
+                        .typeToken(.caption)
+                        .foregroundStyle(Palette.textSecondary.color)
+                }
+                if !entry.notes.isEmpty {
+                    Text(entry.notes)
+                        .font(.system(.callout, design: .serif).italic())
+                        .foregroundStyle(Palette.textPrimary.color)
+                        .lineLimit(2)
+                }
             }
+            .padding(.vertical, Spacing.small)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Palette.textSecondary.color.opacity(0.6))
+                .padding(.top, Spacing.small + 2)
+                .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Spacing.medium)
-        .background(Palette.surface.color, in: RoundedRectangle(cornerRadius: Radius.medium))
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    /// The dot for this visit, on a line joining it to the ones before and after.
+    private var thread: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(isFirst ? Color.clear : Palette.separator.color)
+                .frame(width: 1.5, height: Spacing.small + 4)
+            Circle()
+                .fill(isFirst ? Palette.brand.color : Palette.surface.color)
+                .overlay(Circle().strokeBorder(Palette.brand.color, lineWidth: 1.5))
+                .frame(width: 11, height: 11)
+            Rectangle()
+                .fill(isLast ? Color.clear : Palette.separator.color)
+                .frame(width: 1.5)
+                .frame(maxHeight: .infinity)
+        }
+        .frame(width: 12)
+        .accessibilityHidden(true)
     }
 }
 

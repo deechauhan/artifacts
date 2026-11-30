@@ -47,14 +47,39 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(app.navigationBars["Edit collection"].waitForExistence(timeout: 15))
     }
 
-    /// Opens `name`'s drawer and its Customise sheet from the drawer's toolbar.
+    /// Opens `name`'s drawer and its Customise sheet from the drawer's More menu.
     @MainActor
     func customise(_ app: XCUIApplication, _ name: String) {
         openDrawer(app, name)
-        let button = app.buttons["drawerCustomise"]
-        XCTAssertTrue(button.waitForExistence(timeout: 5))
-        button.tap()
+        drawerAction(app, "Customise")
         XCTAssertTrue(app.navigationBars["Edit collection"].waitForExistence(timeout: 15))
+    }
+
+    /// Opens the open drawer's More menu and picks `label` (menu items are found by label: menus
+    /// don't always carry identifiers).
+    @MainActor
+    func drawerAction(_ app: XCUIApplication, _ label: String) {
+        let more = app.buttons["drawerMore"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "No More menu on the drawer")
+        let item = app.buttons[label]
+        for _ in 0 ..< 3 where !item.exists {
+            more.tap()
+            _ = item.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(item.exists, "No \(label) in the drawer's menu")
+        item.tap()
+    }
+
+    /// Whether the open drawer's More menu offers `label` (and closes the menu again).
+    @MainActor
+    func drawerOffers(_ app: XCUIApplication, _ label: String) -> Bool {
+        let more = app.buttons["drawerMore"]
+        guard more.waitForExistence(timeout: 10) else { return false }
+        more.tap()
+        let offered = app.buttons[label].waitForExistence(timeout: 3)
+        // Tap away to close the menu.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        return offered
     }
 
     /// Turns the cabinet to `name`'s drawer and holds it until its menu shows (the cabinet's

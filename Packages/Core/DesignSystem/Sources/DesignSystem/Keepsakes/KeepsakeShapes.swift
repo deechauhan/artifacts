@@ -198,6 +198,9 @@ struct TicketField: View {
             Text(value)
                 .font(.system(.callout, design: .monospaced, weight: .semibold))
                 .foregroundStyle(Palette.textPrimary.color)
+                // A printed code or date never breaks across lines ("20·11·2 / 6").
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
         }
     }
 }

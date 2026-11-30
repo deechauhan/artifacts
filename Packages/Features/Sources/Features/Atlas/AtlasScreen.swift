@@ -1,4 +1,3 @@
-import CoreLocation
 import DesignSystem
 import Geo
 import MapKit
@@ -8,92 +7,38 @@ import SwiftUI
 
 /// The Atlas (#49, #307): everything you've savoured in one view. Every country you've been to
 /// washed in ink and every place pinned in its collection's colour, on a big ink globe to roll
-/// (in a choice of colours), Apple's map, or its satellite imagery. Tap a country to see what
-/// you've savoured there, a pin for that place. The ink is drawn from the bundled outlines, so
-/// it's there offline.
+/// (in a choice of colours) that unrolls into Apple's map (#339). Tap a country to see what
+/// you've savoured there, a pin for that place. Through time (#338) plays your map filling up.
+/// The ink is drawn from the bundled outlines, so it's there offline.
 struct AtlasScreen: View {
     @AppStorage(AtlasStyle.storageKey) private var style = AtlasStyle.globe
     @AppStorage(AtlasTheme.storageKey) private var theme = AtlasTheme.night
-    /// Whether the flat map was satellite when it was last rolled up (#339).
-    @AppStorage("atlas.satellite") private var satelliteWasOn = false
+    /// Whether the map shows satellite imagery when it's unrolled.
+    @AppStorage("atlas.satellite") private var satellite = false
+    @AppStorage(AtlasLogic.routesKey) private var showsRoutes = true
+    @AppStorage(TimelineStep.storageKey) private var timelineStep = TimelineStep.month
     @Query private var items: [Item]
     @Query private var entries: [Entry]
     @Query private var trips: [Trip]
-    @AppStorage(AtlasLogic.routesKey) private var showsRoutes = true
     @State private var store = AtlasFilterStore.shared
     @State private var sheet: AtlasSheet?
-    /// Through the years (#320): the year the Atlas is shown up to, while the slider's out.
-    @State private var throughIndex: Int?
-    @State private var showsTimeline = false
-    @AppStorage(TimelineStep.storageKey) private var timelineStep = TimelineStep.month
-    @State private var exportingTimelapse = false
-
-    /// The filter, with the slider's year as its last when it's out.
-    private var shownFilter: AtlasFilter {
-        var filter = store.filter
-        if showsTimeline, let throughIndex, timelineStops.indices.contains(throughIndex) {
-            filter.until = timelineStops[throughIndex]
-        }
-        return filter
-    }
-
-    /// The end of each month (or year) from your first entry to now (#338).
-    private var timelineStops: [Date] {
-        let first = entries.map(\.date).min() ?? .now
-        return TimelineStops.stops(from: first, to: .now, step: timelineStep)
-    }
-
-    /// The date the slider is on, in words.
-    private var timelineLabel: String? {
-        guard showsTimeline, let throughIndex, timelineStops.indices.contains(throughIndex) else { return nil }
-        return TimelineStops.label(timelineStops[throughIndex], step: timelineStep)
-    }
-
-    /// Each stop as a frame for the video (#338).
-    private var timelapseFrames: [AtlasTimelapse.Frame] {
-        timelineStops.map { stop in
-            var filter = store.filter
-            filter.until = stop
-            return AtlasTimelapse.Frame(
-                visited: AtlasLogic.inkedCodes(items: items, entries: entries, filter: filter),
-                places: AtlasLogic.places(items: items, filter: filter),
-                label: TimelineStops.label(stop, step: timelineStep),
-            )
-        }
-    }
-
+    @State private var stage: AtlasStage
     /// What the map shows now, for grouping the pins.
     @State private var region: AtlasRegion?
-    @State private var position = MapCameraPosition.region(
-        MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: 25, longitude: 10),
-            span: MKCoordinateSpan(latitudeDelta: 110, longitudeDelta: 200),
-        ),
-    )
+    /// The Atlas's full-screen size, for framing the morph and the map.
+    @State private var size = CGSize.zero
+    @State private var timeline = AtlasTimelineState()
+    @State private var exportingTimelapse = false
+    /// Through time playing.
+    @State private var playing: Task<Void, Never>?
+    /// Bumped by the Unroll button: the globe answers with where it faces.
+    @State private var unrollRequests = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AtlasRequest.self) private var request: AtlasRequest?
 
-    private let catalog = CountryCatalog.shared
-
-    /// The countries to ink: the stamped ones, or those the filtered entries were made in.
-    private var visited: Set<String> {
-        AtlasLogic.inkedCodes(items: items, entries: entries, filter: shownFilter)
-    }
-
-    /// The trips to draw as routes, when they're on (#321).
-    private var routes: [AtlasRoute] {
-        showsRoutes ? AtlasLogic.routes(trips: trips, filter: shownFilter) : []
-    }
-
-    /// Every place to pin, at every zoom.
-    private var places: [AtlasPlace] {
-        AtlasLogic.places(items: items, filter: shownFilter)
-    }
-
-    /// The places on the map, grouped where they crowd together.
-    private func clusters(of places: [AtlasPlace]) -> [AtlasCluster] {
-        AtlasLogic.clusters(
-            places,
-            in: region ?? AtlasRegion(centreLatitude: 25, centreLongitude: 10, latitudeSpan: 110, longitudeSpan: 200),
-        )
+    init() {
+        let stored = UserDefaults.standard.string(forKey: AtlasStyle.storageKey).flatMap(AtlasStyle.init(rawValue:))
+        _stage = State(initialValue: AtlasStage(showsMap: (stored ?? .globe) != .globe))
     }
 
     var body: some View {
@@ -101,128 +46,107 @@ struct AtlasScreen: View {
             atlas
                 .navigationTitle("Atlas")
                 .navigationBarTitleDisplayModeInline()
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeadingCompat) {
-                        styleMenu
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            sheet = .poster
-                        } label: {
-                            Label("Share your globe", systemImage: "square.and.arrow.up")
-                        }
-                        .accessibilityIdentifier("atlasShareGlobe")
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            sheet = .filters
-                        } label: {
-                            Label(
-                                "Filter",
-                                systemImage: store.filter.isActive
-                                    ? "line.3.horizontal.decrease.circle.fill"
-                                    : "line.3.horizontal.decrease.circle",
-                            )
-                        }
-                        // In the label as well: iOS 27 doesn't pass a toolbar button's value on.
-                        .accessibilityLabel(AtlasFilterText.buttonLabel(count: store.filter.partsOn))
-                        .accessibilityValue(AtlasFilterText.buttonValue(count: store.filter.partsOn))
-                        .accessibilityIdentifier("atlasFilterButton")
-                    }
-                }
+                .toolbar { toolbar }
+        }
+        .onChange(of: stage.showing) { _, showing in
+            style = showing == .map ? .map : .globe
+        }
+        .onAppear {
+            // Satellite used to be a style of its own.
+            if style == .satellite {
+                satellite = true
+                style = .map
+            }
         }
     }
 
-    /// Unroll or roll up, satellite, the globe's colours, routes and through time.
-    private var styleMenu: some View {
-        Menu {
-            // The globe and the map are one: unroll one, roll the other up (#339).
-            if style == .globe {
-                Button("Unroll into the map", systemImage: "map") { unrollToMap() }
-            } else {
-                Button("Roll up into the globe", systemImage: "globe.europe.africa.fill") { rollUp() }
-                Toggle("Satellite", systemImage: "mountain.2", isOn: Binding(
-                    get: { style == .satellite },
-                    set: { style = $0 ? .satellite : .map },
-                ))
-                .accessibilityIdentifier("atlasSatelliteToggle")
-            }
-            Toggle("Trip routes", systemImage: "point.topleft.down.to.point.bottomright.curvepath", isOn: $showsRoutes)
-                .accessibilityIdentifier("atlasRoutesToggle")
-            Toggle("Through time", systemImage: "clock.arrow.circlepath", isOn: Binding(
-                get: { showsTimeline },
-                set: { isOn in
-                    withAnimation { showsTimeline = isOn }
-                    throughIndex = isOn ? 0 : nil
-                },
-            ))
-            .accessibilityIdentifier("atlasTimelineToggle")
-            if style == .globe {
-                Picker("Colours", selection: $theme) {
-                    ForEach(AtlasTheme.allCases) { theme in
-                        Text(theme.title).tag(theme)
-                    }
-                }
-            }
-        } label: {
-            Label("Style", systemImage: style.symbol)
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeadingCompat) {
+            AtlasLayersMenu(
+                showsMap: stage.showing == .map,
+                hasRoutes: !AtlasLogic.routes(trips: trips, filter: store.filter).isEmpty,
+                theme: $theme,
+                satellite: $satellite,
+                routes: $showsRoutes,
+            )
         }
-        .accessibilityValue(style == .globe ? "\(style.title), \(theme.title)" : style.title)
-        .accessibilityIdentifier("atlasStyleMenu")
+        ToolbarItem(placement: .primaryAction) {
+            Button {
+                sheet = .poster
+            } label: {
+                Label("Share your globe", systemImage: "square.and.arrow.up")
+            }
+            .accessibilityIdentifier("atlasShareGlobe")
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button {
+                sheet = .filters
+            } label: {
+                Label(
+                    "Filter",
+                    systemImage: store.filter.isActive
+                        ? "line.3.horizontal.decrease.circle.fill"
+                        : "line.3.horizontal.decrease.circle",
+                )
+            }
+            // In the label as well: iOS 27 doesn't pass a toolbar button's value on.
+            .accessibilityLabel(AtlasFilterText.buttonLabel(count: store.filter.partsOn))
+            .accessibilityValue(AtlasFilterText.buttonValue(count: store.filter.partsOn))
+            .accessibilityIdentifier("atlasFilterButton")
+        }
+    }
+
+    // MARK: - What's shown
+
+    /// The filter, with Through time's date as its last when it's out.
+    private var shownFilter: AtlasFilter {
+        var filter = store.filter
+        if let stop = timeline.stop {
+            filter.until = stop
+        }
+        return filter
     }
 
     private var atlas: some View {
-        let visited = visited
-        return Group {
-            if style == .globe {
-                AtlasGlobe(
-                    visited: visited,
-                    places: places,
-                    routes: routes,
-                    theme: theme,
-                    onCountry: { sheet = .country($0) },
-                    onPlace: { sheet = .place($0) },
-                    onUnrolled: unrollToMap,
-                )
-                .transition(.opacity)
-            } else {
-                map(visited: visited)
-                    .transition(.opacity)
-                    .overlay(alignment: .topTrailing) {
-                        GlobeButton(title: "Roll up", systemImage: "globe.europe.africa.fill", identifier: "atlasRollUp") {
-                            rollUp()
-                        }
-                        .accessibilityHint("Rolls the map back up into the globe")
-                        .padding(.top, 56)
-                        .padding(.trailing, Spacing.small)
-                    }
-            }
+        let filter = shownFilter
+        let data = AtlasMapData(
+            visited: AtlasLogic.inkedCodes(items: items, entries: entries, filter: filter),
+            places: AtlasLogic.places(items: items, filter: filter),
+            routes: showsRoutes ? AtlasLogic.routes(trips: trips, filter: filter) : [],
+        )
+        return ZStack {
+            layers(data)
+                .ignoresSafeArea()
         }
         .overlay(alignment: .top) {
-            Headline(
-                text: AtlasLogic.headline(
-                    visited: visited.count,
-                    isFiltered: shownFilter.isActive,
-                    through: timelineLabel,
-                ),
-                isEmpty: visited.isEmpty,
+            Headline(text: headline(visited: data.visited.count), isEmpty: data.visited.isEmpty)
+                .padding(.top, Spacing.small)
+        }
+        .overlay(alignment: .topTrailing) {
+            AtlasControls(
+                showsMap: stage.showing == .map,
+                isBusy: stage.isMorphing,
+                showsTimeline: timeline.isShown,
+                onRoll: { stage.showing == .map ? rollUp(data) : unrollButton() },
+                onTimeline: { timeline.isShown ? closeTimeline() : openTimeline() },
             )
-            .padding(.top, Spacing.small)
+            .padding(.top, 60)
+            .padding(.trailing, Spacing.medium)
         }
         .overlay(alignment: .bottom) {
-            if showsTimeline {
-                AtlasTimeline(stops: timelineStops, index: $throughIndex, step: $timelineStep) {
-                    exportingTimelapse = true
-                }
-                .padding(.horizontal, Spacing.large)
-                // Clear of the savour pill and the tab bar.
-                .padding(.bottom, 76)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+            if timeline.isShown {
+                timelineCard
+                    .padding(.horizontal, Spacing.medium)
+                    // Clear of the savour pill and the tab bar.
+                    .padding(.bottom, 76)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .onChange(of: timeline.index) { old, new in stepped(from: old, to: new) }
         .onChange(of: timelineStep) {
-            if showsTimeline {
-                throughIndex = 0
+            if timeline.isShown {
+                openTimeline()
             }
         }
         .sheet(isPresented: $exportingTimelapse) {
@@ -234,96 +158,299 @@ struct AtlasScreen: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("atlasMap")
         .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case let .country(code):
-                AtlasCountrySheet(code: code, isVisited: visited.contains(code), filter: store.filter)
-                    .presentationDetents([.medium, .large])
-            case .filters:
-                AtlasFilterSheet(store: store)
-                    .presentationDetents([.medium, .large])
-            case let .place(id):
-                AtlasPinCard(itemID: id)
-                    .presentationDetents([.medium, .large])
-            case .poster:
-                AtlasPosterSheet(poster: AtlasPosterView(
-                    visited: visited,
-                    places: places,
-                    routes: routes,
-                    trips: trips.count,
-                    theme: theme,
-                ))
+            sheetContent(sheet, data: data)
+        }
+        .task { stage.reduceMotion = reduceMotion }
+        .onAppear(perform: showRequested)
+        .onChange(of: request?.pending) { showRequested() }
+        .onChange(of: reduceMotion) { _, reduce in stage.reduceMotion = reduce }
+    }
+
+    /// The globe, Apple's map, and the morph between them, all filling the screen.
+    private func layers(_ data: AtlasMapData) -> some View {
+        GeometryReader { proxy in
+            ZStack {
+                if stage.mountsMap {
+                    map(data)
+                }
+                if stage.showsGlobe {
+                    globe(data)
+                }
+                if let morph = stage.morph, let scene = stage.scene, let outlines = stage.outlines {
+                    AtlasMorphLayer(
+                        scene: scene,
+                        outlines: outlines,
+                        backdrop: AnyShapeStyle(theme.backdrop),
+                        morph: morph,
+                    )
+                    .opacity(stage.morphOpacity)
+                }
             }
+            .onAppear {
+                size = proxy.size
+                stage.frameMapIfNeeded(size: proxy.size)
+            }
+            .onChange(of: proxy.size) { _, new in size = new }
         }
     }
 
-    private func map(visited: Set<String>) -> some View {
-        MapReader { proxy in
-            Map(position: $position, interactionModes: [.pan, .zoom]) {
-                ForEach(visited.sorted(), id: \.self) { code in
-                    if let country = catalog.country(code: code) {
-                        ForEach(Array(AtlasRingCache.rings(of: country).enumerated()), id: \.offset) { _, ring in
-                            MapPolygon(coordinates: ring)
-                                .foregroundStyle(Palette.brand.color.opacity(0.55))
-                                .stroke(Palette.brand.color, lineWidth: 1)
-                        }
-                    }
-                }
-                ForEach(routes) { route in
-                    MapPolyline(coordinates: route.coordinates, contourStyle: .geodesic)
-                        .stroke(route.ink, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 7]))
-                }
-                ForEach(clusters(of: places)) { cluster in
-                    Annotation(
-                        cluster.isSingle ? cluster.places[0].name : "\(cluster.places.count) places",
-                        coordinate: CLLocationCoordinate2D(latitude: cluster.latitude, longitude: cluster.longitude),
-                    ) {
-                        Button {
-                            open(cluster)
-                        } label: {
-                            // Your own photos, fanned; the collection's icon or a numbered
-                            // bubble where there are none (#50).
-                            AtlasPhotoStack(cluster: cluster)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .annotationTitles(.hidden)
-                }
-            }
-            .onMapCameraChange(frequency: .onEnd) { context in
-                region = AtlasRegion(context.region)
-            }
-            .mapStyle(
-                style == .satellite
-                    ? .hybrid(elevation: .realistic, pointsOfInterest: .excludingAll)
-                    : .standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll),
+    private func map(_ data: AtlasMapData) -> some View {
+        AtlasMapView(
+            stage: stage,
+            visited: data.visited,
+            places: data.places,
+            routes: data.routes,
+            satellite: satellite,
+            // Added once the map has taken over from an unroll, and kept through a roll-up:
+            // taking them off mid-morph stalls it.
+            showsPins: stage.showing == .map && stage.morph?.direction != .unroll,
+            isClose: (region?.latitudeSpan ?? 180) < 3,
+            region: $region,
+            onCountry: { sheet = .country($0) },
+            onPlace: { sheet = .place($0) },
+        )
+        .equatable()
+        .allowsHitTesting(stage.showing == .map && !stage.isMorphing)
+        .accessibilityHidden(stage.showing != .map)
+    }
+
+    private func globe(_ data: AtlasMapData) -> some View {
+        AtlasGlobe(
+            visited: data.visited,
+            places: data.places,
+            routes: data.routes,
+            theme: theme,
+            camera: stage.globeCamera,
+            zoom: stage.globeZoom,
+            focus: timeline.focus,
+            blooms: timeline.blooms,
+            arrivals: timeline.arrivals,
+            unrollRequests: unrollRequests,
+            onCountry: { sheet = .country($0) },
+            onPlace: { sheet = .place($0) },
+            onUnroll: { camera, zoom, progress in unroll(camera: camera, zoom: zoom, from: progress, data: data) },
+        )
+        .id(stage.globeID)
+        .transition(.opacity)
+    }
+
+    private func headline(visited count: Int) -> String {
+        // Through time shows its date large; the headline just counts.
+        if timeline.isShown {
+            return count == 0 ? "No countries yet" : AtlasLogic.headline(visited: count)
+        }
+        return AtlasLogic.headline(visited: count, isFiltered: store.filter.isActive)
+    }
+
+    @ViewBuilder
+    private func sheetContent(_ sheet: AtlasSheet, data: AtlasMapData) -> some View {
+        switch sheet {
+        case let .country(code):
+            AtlasCountrySheet(code: code, isVisited: data.visited.contains(code), filter: store.filter)
+                .presentationDetents([.medium, .large])
+                .environment(\.showsAtlasLink, false)
+        case .filters:
+            AtlasFilterSheet(store: store)
+                .presentationDetents([.medium, .large])
+        case let .place(id):
+            AtlasPinCard(itemID: id)
+                .presentationDetents([.medium, .large])
+                .environment(\.showsAtlasLink, false)
+        case .poster:
+            AtlasPosterSheet(poster: AtlasPosterView(
+                visited: data.visited,
+                places: data.places,
+                routes: data.routes,
+                trips: trips.count,
+                theme: theme,
+            ))
+        }
+    }
+
+    // MARK: - Rolling and unrolling
+
+    private func scene(_ data: AtlasMapData) -> (GlobeCamera, Double, AtlasFlatFrame) -> AtlasMorphScene {
+        let colours = theme.colours
+        let ring = theme.isDark ? Color.black.opacity(0.6) : Color.white
+        let size = size
+        return { camera, radius, flat in
+            AtlasMorphScene(
+                camera: camera,
+                radius: radius,
+                flat: flat,
+                colours: colours,
+                visited: data.visited,
+                places: data.places,
+                routes: data.routes,
+                placeSize: AtlasGlobe.placeSize(zoom: radius / AtlasGlobe.radius(fitting: size)),
+                ringColour: ring,
             )
-            .onTapGesture(coordinateSpace: .local) { point in
-                guard let coordinate = proxy.convert(point, from: .local),
-                      let country = AtlasLogic.country(at: coordinate, in: catalog)
-                else { return }
-                sheet = .country(country.code)
+        }
+    }
+
+    /// A place asked for from elsewhere (a thing's page): Apple's map at street level on it, with
+    /// its card up. Through time is put away first: the place might not be there yet.
+    private func showRequested() {
+        guard let place = request?.take() else { return }
+        if timeline.isShown {
+            closeTimeline()
+        }
+        stage.show(place.point)
+        sheet = .place(place.itemID)
+    }
+
+    /// The Unroll button: the globe knows where it faces, so it's asked to unroll itself.
+    private func unrollButton() {
+        unrollRequests += 1
+    }
+
+    private func unroll(camera: GlobeCamera, zoom: Double, from progress: Double, data: AtlasMapData) {
+        stage.unroll(camera: camera, zoom: zoom, from: progress, size: size, scene: scene(data))
+        if let rect = stage.visibleRect {
+            region = AtlasRegion(MKCoordinateRegion(rect))
+        }
+    }
+
+    private func rollUp(_ data: AtlasMapData) {
+        stage.rollUp(size: size, scene: scene(data))
+    }
+}
+
+// MARK: - Through time
+
+extension AtlasScreen {
+    /// The end of each month (or year) from your first entry to now (#338).
+    private var timelineStops: [Date] {
+        let first = entries.map(\.date).min() ?? .now
+        return TimelineStops.stops(from: first, to: .now, step: timelineStep)
+    }
+
+    /// Each stop as a frame for the video (#338).
+    private var timelapseFrames: [AtlasTimelapse.Frame] {
+        timeline.history.stops.indices.map { index in
+            var filter = store.filter
+            filter.until = timeline.history.stops[index]
+            return AtlasTimelapse.Frame(
+                visited: timeline.history.visited[index],
+                places: AtlasLogic.places(items: items, filter: filter),
+                label: TimelineStops.label(timeline.history.stops[index], step: timelineStep),
+            )
+        }
+    }
+
+    private var timelineCard: some View {
+        AtlasTimeline(
+            stops: timeline.history.stops,
+            index: $timeline.index,
+            step: $timelineStep,
+            news: timeline.news,
+            isPlaying: playing != nil,
+            onPlay: play,
+            onPause: pause,
+            onExport: {
+                pause()
+                exportingTimelapse = true
+            },
+            onClose: closeTimeline,
+        )
+    }
+
+    /// Opens Through time at your first month and plays it.
+    private func openTimeline() {
+        pause()
+        timeline.history = AtlasHistory.build(stops: timelineStops, items: items, entries: entries, filter: store.filter)
+        timeline.blooms = [:]
+        timeline.arrivals = [:]
+        timeline.index = 0
+        withAnimation(.snappy) { timeline.isShown = true }
+        play()
+    }
+
+    private func closeTimeline() {
+        pause()
+        withAnimation(.snappy) {
+            timeline.isShown = false
+            timeline.index = nil
+        }
+        timeline.blooms = [:]
+        timeline.arrivals = [:]
+    }
+
+    /// Steps on to now: a beat for each step that brought something, a blink for the rest.
+    private func play() {
+        pause()
+        let last = timeline.history.stops.count - 1
+        guard last >= 0 else { return }
+        if (timeline.index ?? last) >= last {
+            timeline.index = 0
+        }
+        playing = Task { @MainActor in
+            var index = timeline.index ?? 0
+            while index < last {
+                let news = timeline.history.news(at: index)
+                try? await Task.sleep(for: news.isEmpty || reduceMotion ? timelineStep.quietBeat : timelineStep.beat)
+                guard !Task.isCancelled else { return }
+                index += 1
+                timeline.index = index
             }
+            playing = nil
         }
     }
 
-    /// The flat map, as you last had it (satellite or not).
-    private func unrollToMap() {
-        withAnimation(.easeInOut(duration: 0.35)) { style = satelliteWasOn ? .satellite : .map }
+    private func pause() {
+        playing?.cancel()
+        playing = nil
     }
 
-    private func rollUp() {
-        satelliteWasOn = style == .satellite
-        withAnimation(.easeInOut(duration: 0.35)) { style = .globe }
-    }
-
-    /// A single place opens its card; a cluster zooms in to show what's in it.
-    private func open(_ cluster: AtlasCluster) {
-        if cluster.isSingle {
-            sheet = .place(cluster.places[0].id)
-        } else {
-            withAnimation { position = .region(cluster.region) }
+    /// A step forward blooms what's new and turns the globe to it; backwards just shows less.
+    private func stepped(from old: Int?, to new: Int?) {
+        guard timeline.isShown, let new else { return }
+        let previous = old ?? -1
+        guard new > previous, new - previous <= 3 else { return }
+        var countries: [String] = []
+        var places: [UUID] = []
+        for index in (previous + 1) ... new {
+            let news = timeline.history.news(at: index)
+            countries += news.countries
+            places += news.places
+        }
+        let now = Date.now
+        // Only this step's effects are kept.
+        timeline.blooms = Dictionary(uniqueKeysWithValues: countries.map { ($0, now) })
+        timeline.arrivals = Dictionary(places.map { ($0, now) }, uniquingKeysWith: { first, _ in first })
+        if let focus = timeline.history.focus(for: AtlasNews(countries: countries, places: places)) {
+            timeline.focus = focus
         }
     }
+}
+
+/// Through time's state (#338): whether it's out, where it is, what it holds at each stop, and
+/// what's blooming now.
+struct AtlasTimelineState {
+    var isShown = false
+    var index: Int?
+    var history = AtlasHistory.empty
+    var blooms: [String: Date] = [:]
+    var arrivals: [UUID: Date] = [:]
+    var focus: GlobeCamera?
+
+    /// The date the Atlas is shown up to, while Through time is out.
+    var stop: Date? {
+        guard isShown, let index, history.stops.indices.contains(index) else { return nil }
+        return history.stops[index]
+    }
+
+    var news: AtlasNews {
+        guard let index else { return AtlasNews(countries: [], places: []) }
+        return history.news(at: index)
+    }
+}
+
+/// What Apple's map draws.
+struct AtlasMapData {
+    let visited: Set<String>
+    let places: [AtlasPlace]
+    let routes: [AtlasRoute]
 }
 
 /// What a tap on the map opens: a country's entries, or one place's card.

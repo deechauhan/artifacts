@@ -81,15 +81,6 @@ final class AtlasUITests: UITestCase {
             option.tap()
             attachScreenshot(of: app, named: "atlas-globe-\(theme.lowercased())")
         }
-        globe.pinch(withScale: 3, velocity: 2)
-        attachScreenshot(of: app, named: "atlas-globe-zoomed")
-        // Trip routes (#321) are on by default, and come off from the menu.
-        menu.tap()
-        XCTAssertTrue(app.switches["atlasRoutesToggle"].waitForExistence(timeout: 5) || app.buttons["Trip routes"].exists)
-        app.buttons["Trip routes"].firstMatch.tap()
-        menu.tap()
-        app.buttons["Trip routes"].firstMatch.tap()
-
         // The globe as a poster to share (#322).
         app.buttons["atlasShareGlobe"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["atlasPoster"].waitForExistence(timeout: 5), "No poster")
@@ -97,13 +88,14 @@ final class AtlasUITests: UITestCase {
         attachScreenshot(of: app, named: "atlas-poster")
         app.buttons["Done"].tap()
 
-        // Unroll the globe into the map (#339).
+        // Unroll the globe into the map (#339): the map shows what the globe faced (Asia, after
+        // the swipe), where places are pinned.
         app.buttons["atlasUnroll"].tap()
         XCTAssertTrue(globe.waitForNonExistence(timeout: 5), "The globe didn't unroll into the map")
         let pinned = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == 'atlasCluster' OR identifier == 'atlasPin'"),
         ).firstMatch
-        XCTAssertTrue(pinned.waitForExistence(timeout: 15), "Nothing pinned on the zoomed-out map")
+        XCTAssertTrue(pinned.waitForExistence(timeout: 15), "Nothing pinned on the unrolled map")
         attachScreenshot(of: app, named: "atlas-map")
 
         menu.tap()
@@ -113,10 +105,24 @@ final class AtlasUITests: UITestCase {
         // And roll it back up.
         app.buttons["atlasRollUp"].tap()
         XCTAssertTrue(globe.waitForExistence(timeout: 5), "The map didn't roll back up into the globe")
+
+        // Zoomed in, the dots grow.
+        globe.pinch(withScale: 3, velocity: 2)
+        attachScreenshot(of: app, named: "atlas-globe-zoomed")
+        // Trip routes (#321) are on by default, and come off from the menu.
+        // The menu row carries a line saying what it does, so it's found by how its label starts.
+        let routes = labelled("Trip routes", in: app, prefix: true)
+        menu.tap()
+        XCTAssertTrue(routes.waitForExistence(timeout: 5), "No trip routes in the menu, with a trip to draw")
+        routes.tap()
+        menu.tap()
+        XCTAssertTrue(routes.waitForExistence(timeout: 5))
+        routes.tap()
     }
 
-    /// Watch your map fill (#320): the slider starts at your first year and the headline follows;
-    /// Play runs on to now.
+    /// Watch your map fill (#320, #338): Through time opens at your first month and plays on to
+    /// now by itself, the date large on its card and the headline counting; it exports as a video,
+    /// and put away it's everything again.
     @MainActor
     func testThroughTheYearsTheMapFillsUp() {
         let app = launch(["-resetState", "-sampleData"])
@@ -124,29 +130,26 @@ final class AtlasUITests: UITestCase {
         let headline = app.staticTexts["atlasHeadline"]
         XCTAssertTrue(headline.waitForExistence(timeout: 10))
         let everything = headline.label
-        app.buttons["atlasStyleMenu"].tap()
-        app.buttons["Through time"].tap()
+        app.buttons["atlasTimelineButton"].tap()
         let slider = app.sliders["atlasTimelineSlider"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 5), "No year slider")
-        XCTAssertTrue(headline.label.hasPrefix("By "), headline.label)
-        let first = headline.label
-        attachScreenshot(of: app, named: "atlas-first-year")
-        app.buttons["atlasTimelinePlay"].tap()
-        // A beat a year: the sample data spans about four years.
-        let caughtUp = NSPredicate(format: "label != %@", first)
-        expectation(for: caughtUp, evaluatedWith: headline)
-        waitForExpectations(timeout: 10)
-        attachScreenshot(of: app, named: "atlas-years-playing")
-        // By month, the date large in the corner (#338), and out as a video.
-        XCTAssertTrue(app.staticTexts["atlasTimelineDate"].exists)
+        XCTAssertTrue(slider.waitForExistence(timeout: 5), "No slider through time")
+        let date = app.staticTexts["atlasTimelineDate"]
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        let first = date.label
+        attachScreenshot(of: app, named: "atlas-first-month")
+        // It plays by itself: the date moves on.
+        let movedOn = NSPredicate(format: "label != %@", first)
+        expectation(for: movedOn, evaluatedWith: date)
+        waitForExpectations(timeout: 15)
+        attachScreenshot(of: app, named: "atlas-months-playing")
+        // Out as a video.
         app.buttons["atlasTimelineMenu"].tap()
         app.buttons["atlasTimelineExport"].tap()
         XCTAssertTrue(app.buttons["atlasTimelapseShare"].waitForExistence(timeout: 60), "The video wasn't made")
         attachScreenshot(of: app, named: "atlas-timelapse")
         app.buttons["Done"].tap()
         // Put away, it's everything again.
-        app.buttons["atlasStyleMenu"].tap()
-        app.buttons["Through time"].tap()
+        app.buttons["atlasTimelineButton"].tap()
         XCTAssertTrue(slider.waitForNonExistence(timeout: 5))
         XCTAssertEqual(headline.label, everything)
     }
