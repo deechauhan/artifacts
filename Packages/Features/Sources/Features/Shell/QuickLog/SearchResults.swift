@@ -165,6 +165,9 @@ public extension EnvironmentValues {
     @Entry var placeSearch: any PlaceSearching = MapKitPlaceSearch()
     /// Where quick-log looks films up: Wikidata, or fixed samples under `-sampleFilms`.
     @Entry var filmSearch: any FilmSearching = WikidataFilms()
+    /// Where pictures for things come from (#282): Wikimedia Commons, or a sample under
+    /// `-samplePictures`.
+    @Entry var pictureFinder: any PictureFinding = WikimediaPictures()
 }
 
 public extension View {
@@ -176,5 +179,10 @@ public extension View {
     /// Searches a few fixed films instead of Wikidata (UI tests and screenshots), when `isOn`.
     func searchingSampleFilms(_ isOn: Bool = true) -> some View {
         environment(\.filmSearch, isOn ? SampleFilmSearch() as any FilmSearching : WikidataFilms())
+    }
+
+    /// Finds a sample picture instead of Wikimedia (UI tests), when `isOn`.
+    func findingSamplePictures(_ isOn: Bool = true) -> some View {
+        environment(\.pictureFinder, isOn ? SamplePictures() as any PictureFinding : WikimediaPictures())
     }
 }

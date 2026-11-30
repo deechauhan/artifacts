@@ -95,3 +95,25 @@ struct CoverTests {
         #expect(store.item.chosenCoverID == kept.id)
     }
 }
+
+@MainActor
+struct ThingPictureTests {
+    @Test func aPictureIsKeptWithItsCreditAndCanBeRemoved() throws {
+        let container = try ArtifactsStore.makeContainer(.inMemory)
+        let repository = Repository(context: container.mainContext)
+        let countries = ExperienceCollection(name: "Countries", kind: .countries, ratingMode: .checklist)
+        repository.context.insert(countries)
+        let japan = repository.upsertItem(named: "Japan", externalRef: "iso:JP", in: countries)
+        let page = try #require(URL(string: "https://commons.wikimedia.org/wiki/File:Flag_of_Japan.svg"))
+
+        try repository.setPicture(Data([7]), credit: "Flag: Public domain, Wikimedia Commons", source: page, for: japan)
+        #expect(japan.picture == Data([7]))
+        #expect(japan.pictureCredit == "Flag: Public domain, Wikimedia Commons")
+        #expect(japan.pictureSource == page)
+
+        try repository.removePicture(from: japan)
+        #expect(japan.picture == nil)
+        #expect(japan.pictureCredit == nil)
+        #expect(japan.pictureSource == nil)
+    }
+}

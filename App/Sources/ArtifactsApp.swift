@@ -90,8 +90,10 @@ struct ArtifactsApp: App {
                     CountryPickerScreen()
                 } else if arguments.contains("-samplePlaces") {
                     RootView().searchingSamplePlaces().searchingSampleFilms(arguments.contains("-sampleFilms"))
+                        .findingSamplePictures(arguments.contains("-samplePictures"))
                 } else {
                     RootView().searchingSampleFilms(arguments.contains("-sampleFilms"))
+                        .findingSamplePictures(arguments.contains("-samplePictures"))
                 }
             }
             .preferredColorScheme(arguments.contains("-forceDarkMode") ? .dark : nil)
