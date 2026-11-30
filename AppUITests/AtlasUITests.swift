@@ -98,4 +98,33 @@ final class AtlasUITests: UITestCase {
         sleep(3)
         attachScreenshot(of: app, named: "atlas-satellite")
     }
+
+    /// Watch your map fill (#320): the slider starts at your first year and the headline follows;
+    /// Play runs on to now.
+    @MainActor
+    func testThroughTheYearsTheMapFillsUp() {
+        let app = launch(["-resetState", "-sampleData"])
+        app.tabBars.buttons["Atlas"].tap()
+        let headline = app.staticTexts["atlasHeadline"]
+        XCTAssertTrue(headline.waitForExistence(timeout: 10))
+        let everything = headline.label
+        app.buttons["atlasStyleMenu"].tap()
+        app.buttons["Through the years"].tap()
+        let slider = app.sliders["atlasTimelineSlider"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 5), "No year slider")
+        XCTAssertTrue(headline.label.hasPrefix("By "), headline.label)
+        let first = headline.label
+        attachScreenshot(of: app, named: "atlas-first-year")
+        app.buttons["atlasTimelinePlay"].tap()
+        // A beat a year: the sample data spans about four years.
+        let caughtUp = NSPredicate(format: "label != %@", first)
+        expectation(for: caughtUp, evaluatedWith: headline)
+        waitForExpectations(timeout: 10)
+        attachScreenshot(of: app, named: "atlas-years-playing")
+        // Put away, it's everything again.
+        app.buttons["atlasStyleMenu"].tap()
+        app.buttons["Through the years"].tap()
+        XCTAssertTrue(slider.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(headline.label, everything)
+    }
 }

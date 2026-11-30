@@ -21,6 +21,8 @@ struct QuickLogSheet: View {
     @State private var drawn: ExperienceCollection?
     /// Something to savour again, from an "Again?" chip.
     @State private var again: Item?
+    /// A sentence read into a draft, being checked (#316).
+    @State private var written: WrittenDraft?
     /// When the sheet opened, for the "Savoured in 6.4 s" toast.
     @State private var startedAt = Date.now
     /// Called with the toast's words once a keepsake is sealed; the presenter closes the sheet.
@@ -49,12 +51,20 @@ struct QuickLogSheet: View {
                         onSealed: onSealed,
                     )
                     .id(drawn.id)
+                } else if let written {
+                    WrittenDraftView(
+                        draft: written,
+                        collections: collections,
+                        startedAt: startedAt,
+                        onSealed: onSealed,
+                        onCancel: { withAnimation { self.written = nil } },
+                    )
                 } else {
                     hand
                 }
             }
             .background(Palette.background.color)
-            .navigationTitle(drawn?.savourPhrase ?? "What did you savour?")
+            .navigationTitle(drawn?.savourPhrase ?? (written == nil ? "What did you savour?" : "Is that it?"))
             .navigationBarTitleDisplayModeInline()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -82,7 +92,7 @@ struct QuickLogSheet: View {
         }
         // The hand fits half a screen; once a blank is drawn the flow needs the whole sheet, so
         // the note and the seal are never below the fold.
-        .presentationDetents(drawn == nil ? [.medium, .large] : [.large])
+        .presentationDetents(drawn == nil && written == nil ? [.medium, .large] : [.large])
     }
 
     /// The tap path: the same blanks as the hand, as a grid, plus "Again?" chips.
@@ -90,6 +100,12 @@ struct QuickLogSheet: View {
     private var hand: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.large) {
+                // Or write it in a sentence, where Apple's on-device model is (#316).
+                if SentenceReader.isAvailable {
+                    WriteItField(collections: collections) { draft in
+                        withAnimation(Motion.animation(Motion.settle, reduceMotion: reduceMotion)) { written = draft }
+                    }
+                }
                 if !recentItems.isEmpty {
                     AgainChips(items: recentItems) { item in
                         again = item

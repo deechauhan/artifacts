@@ -18,6 +18,25 @@ struct AtlasScreen: View {
     @Query private var entries: [Entry]
     @State private var store = AtlasFilterStore.shared
     @State private var sheet: AtlasSheet?
+    /// Through the years (#320): the year the Atlas is shown up to, while the slider's out.
+    @State private var throughYear: Int?
+    @State private var showsTimeline = false
+
+    /// The filter, with the slider's year as its last when it's out.
+    private var shownFilter: AtlasFilter {
+        var filter = store.filter
+        if showsTimeline, let throughYear {
+            filter.setToYear(min(filter.toYear ?? throughYear, throughYear))
+        }
+        return filter
+    }
+
+    /// Your first year with an entry to this one.
+    private var timelineYears: ClosedRange<Int> {
+        let now = Calendar.current.component(.year, from: .now)
+        return (AtlasLogic.years(of: entries).last ?? now) ... now
+    }
+
     /// What the map shows now, for grouping the pins.
     @State private var region: AtlasRegion?
     @State private var position = MapCameraPosition.region(
@@ -31,12 +50,12 @@ struct AtlasScreen: View {
 
     /// The countries to ink: the stamped ones, or those the filtered entries were made in.
     private var visited: Set<String> {
-        AtlasLogic.inkedCodes(items: items, entries: entries, filter: store.filter)
+        AtlasLogic.inkedCodes(items: items, entries: entries, filter: shownFilter)
     }
 
     /// Every place to pin, at every zoom.
     private var places: [AtlasPlace] {
-        AtlasLogic.places(items: items, filter: store.filter)
+        AtlasLogic.places(items: items, filter: shownFilter)
     }
 
     /// The places on the map, grouped where they crowd together.
@@ -84,6 +103,14 @@ struct AtlasScreen: View {
                     Label(style.title, systemImage: style.symbol).tag(style)
                 }
             }
+            Toggle("Through the years", systemImage: "clock.arrow.circlepath", isOn: Binding(
+                get: { showsTimeline },
+                set: { isOn in
+                    withAnimation { showsTimeline = isOn }
+                    throughYear = isOn ? timelineYears.lowerBound : nil
+                },
+            ))
+            .accessibilityIdentifier("atlasTimelineToggle")
             if style == .globe {
                 Picker("Colours", selection: $theme) {
                     ForEach(AtlasTheme.allCases) { theme in
@@ -115,10 +142,23 @@ struct AtlasScreen: View {
         }
         .overlay(alignment: .top) {
             Headline(
-                text: AtlasLogic.headline(visited: visited.count, isFiltered: store.filter.isActive),
+                text: AtlasLogic.headline(
+                    visited: visited.count,
+                    isFiltered: shownFilter.isActive,
+                    through: showsTimeline ? throughYear : nil,
+                ),
                 isEmpty: visited.isEmpty,
             )
             .padding(.top, Spacing.small)
+        }
+        .overlay(alignment: .bottom) {
+            if showsTimeline {
+                AtlasTimeline(years: timelineYears, year: $throughYear)
+                    .padding(.horizontal, Spacing.large)
+                    // Clear of the savour pill and the tab bar.
+                    .padding(.bottom, 76)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("atlasMap")

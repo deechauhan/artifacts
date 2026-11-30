@@ -352,6 +352,9 @@ struct AtlasFilterTests {
         #expect(AtlasFilterText.buttonLabel(count: 0) == "Filter, off")
         #expect(AtlasFilterText.buttonLabel(count: 2) == "Filter, 2 filters on.")
         #expect(AtlasLogic.headline(visited: 0, isFiltered: true) == "Nothing matches these filters")
+        // Through the years (#320).
+        #expect(AtlasLogic.headline(visited: 0, through: 2019) == "By 2019: nowhere yet")
+        #expect(AtlasLogic.headline(visited: 3, through: 2019).hasPrefix("By 2019: 3 countries"))
         #expect(AtlasLogic.headline(visited: 0, isFiltered: false) == "Your countries will fill with ink here")
     }
 }

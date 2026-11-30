@@ -35,4 +35,25 @@ final class JournalUITests: UITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["journalMonth"].firstMatch.exists)
         XCTAssertFalse(app.staticTexts["your first keepsake"].exists)
     }
+
+    /// A calmer Journal (#323): the newest month in full, earlier months folded into chips that
+    /// open and fold again.
+    @MainActor
+    func testEarlierMonthsAreFoldedIntoChipsThatOpen() {
+        let app = launch(["-resetState", "-sampleData"])
+        let chip = app.buttons["journalMonthChip"].firstMatch
+        for _ in 0 ..< 6 where !chip.exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(chip.waitForExistence(timeout: 10), "Earlier months aren't folded")
+        XCTAssertTrue(chip.label.contains("keepsake"), chip.label)
+        attachScreenshot(of: app, named: "journal-calm")
+        let months = app.descendants(matching: .any).matching(identifier: "journalMonth").count
+        chip.tap()
+        XCTAssertTrue(app.buttons["journalFoldMonth"].firstMatch.waitForExistence(timeout: 5), "The month didn't open")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "journalMonth").count, months + 1)
+        attachScreenshot(of: app, named: "journal-month-open")
+        app.buttons["journalFoldMonth"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["journalFoldMonth"].waitForNonExistence(timeout: 5))
+    }
 }
