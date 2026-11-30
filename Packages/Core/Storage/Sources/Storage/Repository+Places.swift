@@ -26,6 +26,11 @@ public struct PlaceDetails: Sendable, Equatable {
 struct PlaceMetadata: Codable, Equatable {
     var address: String?
     var coverPhotoID: UUID?
+    /// A picture from Wikimedia Commons (#282, ADR-0006), at polaroid size, with its credit and
+    /// where it came from. Kept with the thing, so it shows offline and travels in backups.
+    var picture: Data?
+    var pictureCredit: String?
+    var pictureSource: URL?
 }
 
 public extension Repository {

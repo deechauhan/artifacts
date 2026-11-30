@@ -46,6 +46,14 @@ struct DataSource: Identifiable, Equatable {
             link: URL(string: "https://www.wikidata.org")!,
         ),
         DataSource(
+            id: "wikimedia-commons",
+            name: "Wikimedia Commons",
+            provides: "Pictures for countries, cities, airlines and films that have no photo of yours.",
+            sends: "The country's or airline's code, the city's name or the film's id, only when you tap Find a picture.",
+            licence: "Each picture's own free licence (public domain or Creative Commons), credited beside it.",
+            link: URL(string: "https://commons.wikimedia.org")!,
+        ),
+        DataSource(
             id: "natural-earth",
             name: "Natural Earth",
             provides: "Country shapes for the ink map and stamping countries.",

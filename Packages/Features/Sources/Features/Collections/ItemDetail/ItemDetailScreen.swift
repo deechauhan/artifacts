@@ -119,6 +119,8 @@ struct ItemDetailScreen: View {
                                 .offset(x: -Spacing.small, y: 56)
                         }
                     header(collection)
+                    // A picture from Wikimedia Commons when it has no photo of its own (#282).
+                    ThingPictureRow(item: item, hasOwnPhotos: !photos.isEmpty)
                 }
                 if !photos.isEmpty {
                     PhotoStrip(

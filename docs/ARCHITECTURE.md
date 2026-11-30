@@ -121,6 +121,8 @@ renumbering; periodic rebalance.
   only with location allowed, roughly where you are); film searches go to Wikidata (the typed title only); map tiles; later, backups to the user's own iCloud. Everything
   else is bundled (Natural Earth, OpenFlights). About lists each source from `DataSource.all`, and
   its privacy seal must stay in step with that list. Wikidata's data is public domain (CC0)
-  and credited in About.
+  and credited in About. Pictures for things with no photo of yours (countries, cities, airlines,
+  films) come from Wikimedia Commons only when you tap Find a picture (#282): the code, name or
+  Wikidata id is sent, and each picture keeps its author and licence, shown beside it.
 - No API keys: film search uses Wikidata (#269). Any future key goes in the gitignored `Config/Secrets.xcconfig`.
 - Optional app lock (Face ID) post-MVP.

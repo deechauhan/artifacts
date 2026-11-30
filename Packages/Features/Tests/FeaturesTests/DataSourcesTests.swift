@@ -17,7 +17,7 @@ struct DataSourcesTests {
         // The privacy seal promises only searches and map tiles leave the phone (iCloud backup
         // isn't built yet): if a new online source is added, the seal's wording changes with it.
         let online = DataSource.all.filter(\.isOnline).map(\.id)
-        #expect(online == ["apple-maps", "wikidata", "icloud"])
+        #expect(online == ["apple-maps", "wikidata", "wikimedia-commons", "icloud"])
         let bundled = DataSource.all.filter { !$0.isOnline }.map(\.id)
         #expect(bundled == ["natural-earth", "openflights"])
     }

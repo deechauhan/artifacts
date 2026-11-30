@@ -14,11 +14,13 @@ final class PrivacyUITests: UITestCase {
         XCTAssertTrue(link.waitForExistence(timeout: 10), "No privacy page in Settings")
         link.tap()
         XCTAssertTrue(app.navigationBars["Privacy"].waitForExistence(timeout: 5))
-        for source in ["wikidata", "apple-maps", "natural-earth"] {
-            XCTAssertTrue(
-                app.descendants(matching: .any)["privacy-\(source)"].waitForExistence(timeout: 5),
-                "\(source) isn't on the privacy page",
-            )
+        for source in ["wikidata", "apple-maps", "wikimedia-commons", "natural-earth"] {
+            let row = app.descendants(matching: .any)["privacy-\(source)"]
+            // A lazy list too: rows further down exist once scrolled to.
+            for _ in 0 ..< 4 where !row.waitForExistence(timeout: 1) {
+                app.swipeUp()
+            }
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "\(source) isn't on the privacy page")
         }
         attachScreenshot(of: app, named: "privacy")
     }
