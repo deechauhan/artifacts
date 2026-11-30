@@ -26,6 +26,13 @@ struct PosterView: View {
                 Text(subject.subtitle)
                     .font(.system(size: 14, design: .serif).italic())
                     .foregroundStyle(Palette.onAubergine.color.opacity(0.85))
+                if let story = subject.story {
+                    Text(story)
+                        .font(.system(size: 13, design: .serif).italic())
+                        .foregroundStyle(Palette.onAubergine.color.opacity(0.75))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                }
             }
             mapView
             if !subject.photos.isEmpty {

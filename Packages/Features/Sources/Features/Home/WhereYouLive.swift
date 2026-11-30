@@ -5,6 +5,7 @@ import SwiftUI
 
 /// A searchable list of every country, for saying where you live (#275).
 struct HomeCountryPicker: View {
+    var title = "Where you live"
     let onPick: (Country) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -31,7 +32,7 @@ struct HomeCountryPicker: View {
             .accessibilityIdentifier("home-\(country.code)")
         }
         .searchable(text: $query, prompt: "Country")
-        .navigationTitle("Where you live")
+        .navigationTitle(title)
         .navigationBarTitleDisplayModeInline()
     }
 }

@@ -165,4 +165,30 @@ struct MemoryScanTests {
         // No home set: nowhere is.
         #expect(!MemoryPlaces.HomeGround().isHome(soho, code: "GB", on: origin))
     }
+
+    /// Where photos without a place were (#332): your photos either side in one country say so.
+    @Test func photosEitherSideInOneCountryAreAGoodGuess() throws {
+        let catalog = CountryCatalog.shared
+        let usa = try #require(catalog.country(code: "US"))
+        let japan = try #require(catalog.country(code: "JP"))
+        let both = PlaceGuesser.neighbourGuess(before: usa, after: usa)
+        #expect(both?.countryCode == "US")
+        #expect(both?.isGrounded == true)
+        // Only one side: a hunch.
+        #expect(PlaceGuesser.neighbourGuess(before: usa, after: nil)?.isGrounded == false)
+        // The model's names: the usual other names, never a near miss, nothing for nothing.
+        #expect(PlaceGuesser.country(named: "USA")?.code == "US")
+        #expect(PlaceGuesser.country(named: "United States of America")?.code == "US")
+        #expect(PlaceGuesser.country(named: "the United Kingdom")?.code == "GB")
+        #expect(PlaceGuesser.country(named: "Portugal")?.code == "PT")
+        #expect(PlaceGuesser.country(named: "") == nil)
+        #expect(PlaceGuesser.country(named: "Atlantis") == nil)
+        // A sign that names a country or a US state settles it.
+        #expect(PlaceGuesser.textGuess(["WELCOME TO", "CALIFORNIA"])?.countryCode == "US")
+        #expect(PlaceGuesser.textGuess(["Bienvenue en France"])?.countryCode == "FR")
+        #expect(PlaceGuesser.textGuess(["SANTA MONICA", "PIER"]) == nil)
+        #expect(PlaceGuesser.country(named: "California")?.code == "US")
+        // Different countries either side: no guess from them alone.
+        #expect(PlaceGuesser.neighbourGuess(before: usa, after: japan) == nil)
+    }
 }

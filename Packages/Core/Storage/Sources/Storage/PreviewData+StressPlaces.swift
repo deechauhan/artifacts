@@ -1,4 +1,5 @@
 import Foundation
+import Geo
 import Model
 
 public extension PreviewData {
@@ -65,5 +66,27 @@ public extension PreviewData {
             item.longitude = city.longitude + (next() - 0.5) * 0.3
             repository.addEntry(to: item, date: .now.addingTimeInterval(-Double(index + 1) * 7200))
         }
+    }
+}
+
+public extension PreviewData {
+    /// A trip with places on the map, for screens that draw routes (#321): three cafés in
+    /// Portugal, Lisbon to Sintra to Porto over a week.
+    static func addSampleTrip(to repository: Repository) throws {
+        guard let cafes = try repository.collections(includeHidden: true).first(where: { $0.kind == .cafes }) else { return }
+        let stops: [(name: String, point: GeoPoint)] = [
+            ("Café A Brasileira", GeoPoint(longitude: -9.1420, latitude: 38.7106)),
+            ("Piriquita", GeoPoint(longitude: -9.3904, latitude: 38.7976)),
+            ("Majestic Café", GeoPoint(longitude: -8.6070, latitude: 41.1472)),
+        ]
+        let start = Date.now.addingTimeInterval(-40 * 86400)
+        var entries: [Entry] = []
+        for (index, stop) in stops.enumerated() {
+            let item = repository.upsertItem(named: stop.name, externalRef: "sample:\(stop.name)", in: cafes)
+            item.latitude = stop.point.latitude
+            item.longitude = stop.point.longitude
+            entries.append(repository.addEntry(to: item, date: start.addingTimeInterval(Double(index) * 2 * 86400)))
+        }
+        _ = try repository.createTrip(name: "Portugal", start: start, end: start.addingTimeInterval(6 * 86400), entries: entries)
     }
 }

@@ -12,6 +12,8 @@ struct PosterSubject: Equatable {
     let points: [GeoPoint]
     /// Small copies of up to `photoLimit` photos, spread through the subject.
     let photos: [Data]
+    /// A trip's story (#318), under the title.
+    var story: String?
 
     /// The most photos in the collage.
     static let photoLimit = 6
@@ -23,6 +25,7 @@ struct PosterSubject: Equatable {
         subtitle = "\(TripText.dates(start: trip.start, end: trip.end)) · \(PosterText.count(entries.count))"
         points = Self.points(of: entries)
         photos = Self.photos(of: entries)
+        story = TripStories().story(for: trip.id)
     }
 
     /// A year's poster: everything savoured that year.

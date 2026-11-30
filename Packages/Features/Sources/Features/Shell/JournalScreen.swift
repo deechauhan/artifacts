@@ -41,7 +41,9 @@ struct JournalScreen: View {
             }
             .background(Palette.background.color)
             .navigationTitle("Journal")
-            .searchable(text: $query, prompt: "Search everything")
+            // Always showing (not tucked under the title until you pull down): it's where you ask
+            // your Artifacts things too (#317).
+            .searchable(text: $query, placement: .navigationBarDrawerCompat, prompt: "Search or ask")
             .toolbar {
                 if Self.showsMemories {
                     ToolbarItem(placement: .automatic) {
@@ -218,6 +220,17 @@ extension ToolbarItemPlacement {
     static var topBarLeadingCompat: ToolbarItemPlacement {
         #if os(iOS)
             .topBarLeading
+        #else
+            .automatic
+        #endif
+    }
+}
+
+extension SearchFieldPlacement {
+    /// The search field always showing under the title on iOS; automatic on macOS (package tests).
+    static var navigationBarDrawerCompat: SearchFieldPlacement {
+        #if os(iOS)
+            .navigationBarDrawer(displayMode: .always)
         #else
             .automatic
         #endif

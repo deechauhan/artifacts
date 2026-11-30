@@ -23,10 +23,15 @@ enum ModelJudge {
         var keepsake: Keepsake
         @Guide(description: """
         The café or restaurant's name, the airline, or the film's title (never the cinema's name), \
-        copied exactly from the nearby places or the text. Empty if none of them is clearly it.
+        copied exactly from the nearby places or the text. For a café or restaurant, the place that \
+        serves what the photos show, even if it isn't the nearest: pizza is a pizzeria or an Italian \
+        place, not a burger chain; chopsticks, noodles or sushi are an Asian place, not a Greek one. \
+        Empty if none of them is clearly it.
         """)
         var name: String
-        @Guide(description: "One short sentence saying why")
+        @Guide(description: "Up to three other nearby places it could be, most likely first, copied exactly; empty if none")
+        var others: [String]
+        @Guide(description: "One short sentence saying why, naming the food or thing in the photos that decided it")
         var reason: String
     }
 
@@ -53,7 +58,11 @@ enum ModelJudge {
     flights and films. For each moment you get what the photos show, any text in them and the \
     places nearby. Answer nothing unless the evidence clearly shows a coffee, a meal, a flight or a \
     film. Most moments are nothing. Use a name only if it appears in the nearby places or the text; \
-    never make one up. For a film, the name is the film's title, not the cinema's.
+    never make one up. For a film, the name is the film's title, not the cinema's. Cross-check a \
+    café or restaurant against what the photos show: choose the nearby place that serves that food, \
+    even if it's further away, and say what in the photos decided it (pizza is never McDonald's; \
+    chopsticks point to an Asian restaurant). A place may be on another floor of the same building, \
+    so distance alone doesn't decide.
     """
 
     /// What asking the model came to.
@@ -93,7 +102,12 @@ enum ModelJudge {
         if name == nil, !verdict.name.trimmingCharacters(in: .whitespaces).isEmpty {
             reasons.append("It suggested \u{201C}\(verdict.name)\u{201D}, which isn't in the evidence, so it was dropped")
         }
-        return MomentGuess(kind: kind, name: name, confidence: name == nil ? 0.5 : 0.8, reasons: reasons)
+        // The others it weighed, if they're really nearby: to choose from before keeping (#336).
+        let others = verdict.others.compactMap { grounded($0, in: evidence) }.filter { $0 != name }
+        return MomentGuess(
+            kind: kind, name: name, confidence: name == nil ? 0.5 : 0.8, reasons: reasons,
+            alternatives: others.isEmpty ? nil : Array(others.prefix(3)),
+        )
     }
 
     /// `name` if it appears among the nearby places or in the text (ignoring case), else nil: a

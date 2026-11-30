@@ -79,6 +79,9 @@ struct PhotoInsightView: View {
             case .looking:
                 ProgressView(value: insight.progress) {
                     Text("Moment \(insight.looked) of \(insight.total)")
+                } currentValueLabel: {
+                    // What it's doing right now (#337).
+                    Text(insight.activity?.words ?? " ")
                 }
                 Button("Stop", systemImage: "stop.circle") { insight.stop() }
             case .denied:

@@ -44,6 +44,22 @@ struct PlacesInPhotosView: View {
                 Text("No places yet. Open the Journal and let it look through your photos.")
                     .foregroundStyle(Palette.textSecondary.color)
             }
+            if !model.unplacedSpans.isEmpty {
+                Section {
+                    ForEach(model.unplacedSpans) { span in
+                        UnplacedSpanRow(span: span, model: model)
+                    }
+                } header: {
+                    Text("Photos without a place")
+                } footer: {
+                    Text(
+                        """
+                        Taken by a camera that wasn't linked to your phone, so they don't say where. Linking a \
+                        Sony camera to your phone in Sony's app adds the place to new ones.
+                        """,
+                    )
+                }
+            }
             ForEach(countries) { country in
                 NavigationLink {
                     CountryTripsView(country: country, model: model)
@@ -163,6 +179,12 @@ enum PlacesInPhotos {
             .joined(separator: " · ")
     }
 
+    /// "Looks like 🇺🇸 San Francisco, United States", or "Perhaps…" for a hunch.
+    static func guessLine(_ guess: PlaceGuess, country: Geo.Country) -> String {
+        let place = [guess.city, country.name].compactMap(\.self).joined(separator: ", ")
+        return "\(guess.isGrounded ? "Looks like" : "Perhaps") \(country.flag) \(place)"
+    }
+
     static func words(for standing: VisitStanding) -> String {
         switch standing {
         case .waiting: "waiting in the Journal"
@@ -171,6 +193,84 @@ enum PlacesInPhotos {
         case .notInterested: "never suggested (you asked)"
         case .atHome: "at home"
         case .atSea: "at sea"
+        }
+    }
+}
+
+/// A run of photos without a place (#332): when, how many, a guess at where (from your photos
+/// either side, and what these show), to confirm or change.
+private struct UnplacedSpanRow: View {
+    let span: UnplacedSpan
+    let model: MemoriesModel
+    @Environment(\.modelContext) private var context
+    @State private var thumbnails: [Data] = []
+    @State private var guess: PlaceGuess?
+    @State private var guessing = true
+    @State private var isPicking = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            Text(BackfillText.dates(start: span.start, end: span.end))
+                .typeToken(.body)
+                .foregroundStyle(Palette.textPrimary.color)
+            Text("\(span.count.formatted()) photos without a place")
+                .typeToken(.caption)
+                .foregroundStyle(Palette.textSecondary.color)
+            if !thumbnails.isEmpty {
+                HStack(spacing: Spacing.xs) {
+                    ForEach(Array(thumbnails.enumerated()), id: \.offset) { index, data in
+                        PhotoThumbnail(id: "\(span.id)-\(index)", data: data).image
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 56, height: 56)
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.small))
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+            if guessing {
+                ProgressView("Guessing where…")
+                    .typeToken(.caption)
+            } else if let guess, let country = CountryCatalog.shared.country(code: guess.countryCode) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    Text(PlacesInPhotos.guessLine(guess, country: country))
+                        .typeToken(.headline)
+                        .foregroundStyle(Palette.textPrimary.color)
+                        .accessibilityIdentifier("placeGuess")
+                    Text(guess.reason)
+                        .typeToken(.caption)
+                        .foregroundStyle(Palette.textSecondary.color)
+                }
+                HStack {
+                    Button("Yes, keep the trip", systemImage: "checkmark") {
+                        model.addTrip(span, in: guess.countryCode, city: guess.city, repository: Repository(context: context))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Palette.brand.color)
+                    .accessibilityIdentifier("placeGuessYes")
+                    Button("Somewhere else") { isPicking = true }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("placeGuessElsewhere")
+                }
+            } else {
+                Button("Where was this?", systemImage: "mappin.and.ellipse") { isPicking = true }
+                    .buttonStyle(.borderless)
+                    .tint(Palette.brand.color)
+                    .accessibilityIdentifier("placeWhere")
+            }
+        }
+        .padding(.vertical, Spacing.xxs)
+        .task(id: span.id) {
+            thumbnails = await SystemPhotoLibrary().thumbnails(for: span.sampleIDs)
+            guess = await PlaceGuesser.guess(span)
+            guessing = false
+        }
+        .sheet(isPresented: $isPicking) {
+            NavigationStack {
+                HomeCountryPicker(title: "Where was this?") { country in
+                    model.addTrip(span, in: country.code, city: nil, repository: Repository(context: context))
+                }
+            }
         }
     }
 }

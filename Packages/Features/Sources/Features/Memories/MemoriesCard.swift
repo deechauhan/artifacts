@@ -44,6 +44,8 @@ private struct MemoryView: View {
     let repository: Repository
     @State private var thumbnails: [Data] = []
     @State private var name = ""
+    /// "Something else…": typing the name (#336).
+    @State private var typingOther = false
     /// The city a trip was in, once Apple Maps has named it (#277).
     @State private var city: String?
 
@@ -55,9 +57,34 @@ private struct MemoryView: View {
 
     private var needsName: Bool {
         if case let .moment(finding) = memory {
-            return finding.verdict?.name == nil
+            return finding.verdict?.name == nil && candidates.isEmpty
         }
         return false
+    }
+
+    /// For a café or restaurant: its pick, the others it weighed, then the other places nearby,
+    /// nearest first, with how far each is.
+    private var candidates: [PlaceChoice.Candidate] {
+        guard case let .moment(finding) = memory, let guess = finding.verdict,
+              guess.kind == .cafes || guess.kind == .restaurants
+        else { return [] }
+        let places = finding.evidence.places
+        let eating: Set<NearbyKind> = [.cafe, .bakery, .restaurant, .bar]
+        var names = [guess.name].compactMap(\.self) + (guess.alternatives ?? [])
+        names += places.filter { eating.contains($0.kind) }.sorted { $0.metres < $1.metres }.map(\.name)
+        var seen = Set<String>()
+        return names.filter { seen.insert($0.lowercased()).inserted }.prefix(6).map { name in
+            PlaceChoice.Candidate(name: name, metres: places.first { $0.name == name }?.metres)
+        }
+    }
+
+    /// The name to keep it under: the one typed or chosen, else its first candidate, else what
+    /// it found (nil).
+    private var keptName: String? {
+        if typingOther || needsName {
+            return name
+        }
+        return name.isEmpty ? candidates.first?.name : name
     }
 
     var body: some View {
@@ -90,18 +117,23 @@ private struct MemoryView: View {
             Text(MemoryText.detail(memory))
                 .typeToken(.callout)
                 .foregroundStyle(Palette.textSecondary.color)
-            if needsName {
+            if !candidates.isEmpty {
+                // Which was it? What it picked, what else it weighed, and the other places nearby
+                // (#336): a restaurant upstairs is easily taken for the one below.
+                PlaceChoice(candidates: candidates, chosen: $name, typing: $typingOther)
+            }
+            if needsName || typingOther {
                 TextField("What was it called?", text: $name)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("memoryName")
             }
             HStack {
                 Button("Keep", systemImage: "checkmark") {
-                    model.keep(memory, named: needsName ? name : nil, city: city, repository: repository)
+                    model.keep(memory, named: keptName, city: city, repository: repository)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Palette.brand.color)
-                .disabled(needsName && name.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(keptName?.trimmingCharacters(in: .whitespaces).isEmpty ?? false)
                 .accessibilityIdentifier("memoryKeep")
                 Spacer()
                 Menu {
@@ -164,5 +196,61 @@ enum MemoryText {
             let why = finding.verdict?.reasons.first ?? ""
             return [when, why].filter { !$0.isEmpty }.joined(separator: " · ")
         }
+    }
+}
+
+/// Which was it? (#336) The places a memory could be, as chips: tap the right one, or Something
+/// else to type it.
+struct PlaceChoice: View {
+    struct Candidate: Equatable {
+        let name: String
+        let metres: Double?
+    }
+
+    let candidates: [Candidate]
+    @Binding var chosen: String
+    @Binding var typing: Bool
+
+    private var selected: String {
+        chosen.isEmpty && !typing ? candidates.first?.name ?? "" : chosen
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            Text("Which was it?")
+                .typeToken(.caption)
+                .foregroundStyle(Palette.textSecondary.color)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Spacing.xs) {
+                    ForEach(candidates, id: \.name) { candidate in
+                        let isOn = selected == candidate.name
+                        Button {
+                            typing = false
+                            chosen = candidate.name
+                        } label: {
+                            Text(label(candidate))
+                                .typeToken(.callout)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(isOn ? Palette.brand.color : Palette.textSecondary.color)
+                        .accessibilityAddTraits(isOn ? .isSelected : [])
+                        .accessibilityIdentifier("placeCandidate")
+                    }
+                    Button("Something else…") {
+                        typing = true
+                        chosen = ""
+                    }
+                    .buttonStyle(.borderless)
+                    .typeToken(.callout)
+                    .accessibilityIdentifier("placeSomethingElse")
+                }
+            }
+        }
+    }
+
+    private func label(_ candidate: Candidate) -> String {
+        guard let metres = candidate.metres else { return candidate.name }
+        let distance = Measurement(value: metres.rounded(), unit: UnitLength.meters)
+        return "\(candidate.name) · \(distance.formatted(.measurement(width: .abbreviated, usage: .road)))"
     }
 }

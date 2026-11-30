@@ -30,6 +30,9 @@ final class PhotoBackfill {
     private let pageSize: Int
     private var nextIndex = 0
     private var sightings: [PhotoSighting] = []
+    private var unplaced: [UnplacedPhoto] = []
+    /// Runs of photos nothing places (#332), to ask about.
+    private(set) var unplacedSpans: [UnplacedSpan] = []
     private var pauseRequested = false
 
     init(source: any PhotoLibrarySource = SystemPhotoLibrary(), pageSize: Int = 500) {
@@ -60,6 +63,7 @@ final class PhotoBackfill {
             let before = nextIndex
             let page = await source.page(from: before, limit: pageSize)
             sightings += page.sightings
+            unplaced += page.unplaced
             placed = sightings.count
             nextIndex = page.next
             looked = min(page.next, page.total)
@@ -67,8 +71,12 @@ final class PhotoBackfill {
             // Done at the end of the library; a page that didn't move on would loop for ever, so
             // it counts as the end too.
             if page.next >= page.total || page.next <= before {
+                // Camera photos without a place take the place of a phone photo taken near them
+                // in time (#332); the rest are asked about.
+                let inferred = PlaceInference.infer(placed: sightings, unplaced: unplaced)
+                unplacedSpans = PlaceInference.spans(inferred.left, placed: sightings)
                 // Every visit, even of one photo: trips need three photos once merged (#309).
-                visits = VisitClusterer.clusters(from: sightings, minimumPhotos: 1)
+                visits = VisitClusterer.clusters(from: sightings + inferred.sightings, minimumPhotos: 1)
                 phase = .finished
                 return
             }
@@ -94,6 +102,8 @@ final class PhotoBackfill {
         placed = 0
         nextIndex = 0
         sightings = []
+        unplaced = []
+        unplacedSpans = []
         visits = []
         pauseRequested = false
     }

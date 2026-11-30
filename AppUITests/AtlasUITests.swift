@@ -62,7 +62,7 @@ final class AtlasUITests: UITestCase {
     @MainActor
     func testTheAtlasHasAGlobeInColoursAMapAndSatellite() {
         // Places with positions to pin, round the world.
-        let app = launch(["-resetState", "-sampleData", "-stressPlaces", "400"])
+        let app = launch(["-resetState", "-sampleData", "-stressPlaces", "400", "-sampleTrip"])
         app.tabBars.buttons["Atlas"].tap()
         let globe = app.descendants(matching: .any)["atlasGlobe"]
         XCTAssertTrue(globe.waitForExistence(timeout: 10), "The Atlas didn't open on the globe")
@@ -83,10 +83,23 @@ final class AtlasUITests: UITestCase {
         }
         globe.pinch(withScale: 3, velocity: 2)
         attachScreenshot(of: app, named: "atlas-globe-zoomed")
-
+        // Trip routes (#321) are on by default, and come off from the menu.
         menu.tap()
-        app.buttons["Map"].tap()
-        XCTAssertTrue(globe.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.switches["atlasRoutesToggle"].waitForExistence(timeout: 5) || app.buttons["Trip routes"].exists)
+        app.buttons["Trip routes"].firstMatch.tap()
+        menu.tap()
+        app.buttons["Trip routes"].firstMatch.tap()
+
+        // The globe as a poster to share (#322).
+        app.buttons["atlasShareGlobe"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["atlasPoster"].waitForExistence(timeout: 5), "No poster")
+        XCTAssertTrue(app.buttons["atlasPosterShare"].waitForExistence(timeout: 10), "The poster wasn't drawn to share")
+        attachScreenshot(of: app, named: "atlas-poster")
+        app.buttons["Done"].tap()
+
+        // Unroll the globe into the map (#339).
+        app.buttons["atlasUnroll"].tap()
+        XCTAssertTrue(globe.waitForNonExistence(timeout: 5), "The globe didn't unroll into the map")
         let pinned = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == 'atlasCluster' OR identifier == 'atlasPin'"),
         ).firstMatch
@@ -94,9 +107,12 @@ final class AtlasUITests: UITestCase {
         attachScreenshot(of: app, named: "atlas-map")
 
         menu.tap()
-        app.buttons["Satellite"].tap()
+        app.buttons["Satellite"].firstMatch.tap()
         sleep(3)
         attachScreenshot(of: app, named: "atlas-satellite")
+        // And roll it back up.
+        app.buttons["atlasRollUp"].tap()
+        XCTAssertTrue(globe.waitForExistence(timeout: 5), "The map didn't roll back up into the globe")
     }
 
     /// Watch your map fill (#320): the slider starts at your first year and the headline follows;
@@ -109,7 +125,7 @@ final class AtlasUITests: UITestCase {
         XCTAssertTrue(headline.waitForExistence(timeout: 10))
         let everything = headline.label
         app.buttons["atlasStyleMenu"].tap()
-        app.buttons["Through the years"].tap()
+        app.buttons["Through time"].tap()
         let slider = app.sliders["atlasTimelineSlider"]
         XCTAssertTrue(slider.waitForExistence(timeout: 5), "No year slider")
         XCTAssertTrue(headline.label.hasPrefix("By "), headline.label)
@@ -121,9 +137,16 @@ final class AtlasUITests: UITestCase {
         expectation(for: caughtUp, evaluatedWith: headline)
         waitForExpectations(timeout: 10)
         attachScreenshot(of: app, named: "atlas-years-playing")
+        // By month, the date large in the corner (#338), and out as a video.
+        XCTAssertTrue(app.staticTexts["atlasTimelineDate"].exists)
+        app.buttons["atlasTimelineMenu"].tap()
+        app.buttons["atlasTimelineExport"].tap()
+        XCTAssertTrue(app.buttons["atlasTimelapseShare"].waitForExistence(timeout: 60), "The video wasn't made")
+        attachScreenshot(of: app, named: "atlas-timelapse")
+        app.buttons["Done"].tap()
         // Put away, it's everything again.
         app.buttons["atlasStyleMenu"].tap()
-        app.buttons["Through the years"].tap()
+        app.buttons["Through time"].tap()
         XCTAssertTrue(slider.waitForNonExistence(timeout: 5))
         XCTAssertEqual(headline.label, everything)
     }
