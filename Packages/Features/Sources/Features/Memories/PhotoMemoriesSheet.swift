@@ -61,6 +61,12 @@ struct PhotoMemoriesSheet: View {
             }
             .accessibilityIdentifier("memoriesPlaces")
             NavigationLink {
+                PhotoCheckView(model: model)
+            } label: {
+                Label("Check a photo", systemImage: "photo.badge.magnifyingglass")
+            }
+            .accessibilityIdentifier("memoriesCheckPhoto")
+            NavigationLink {
                 WhereYouLiveView()
             } label: {
                 Label("Where you live", systemImage: "house")
