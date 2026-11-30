@@ -9,7 +9,7 @@ Status moves Proposed → Accepted → (Superseded by NNNN).
 | 0002 | Sync strategy: SwiftData + CloudKit vs GRDB + CKSyncEngine | Proposed | Spike in E10 |
 | 0003 | Map clustering: MKMapView vs ClusterMap | Superseded by 0007 | Spike in E9 |
 | [0004](0004-cabinet-riffle-hand.md) | Cabinet, riffle and hand: how they're built | Accepted (device timings pending, #149) | #148 |
-| 0005 | Photo insight: what's read from photos, and how | Proposed | #267 |
+| [0005](0005-photo-insight.md) | Finding keepsakes in your photos, on the phone | Accepted | #267 |
 | [0006](0006-pictures-for-things.md) | Pictures for things | Accepted | #282 |
 | [0007](0007-atlas-rendering.md) | Atlas rendering: ink, pins and bubbles at thousands of places | Accepted (device timings pending, #149) | #120, #307 |
 
