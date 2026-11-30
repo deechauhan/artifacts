@@ -61,6 +61,12 @@ struct PhotoMemoriesSheet: View {
             }
             .accessibilityIdentifier("memoriesPlaces")
             NavigationLink {
+                PhotoCheckView(model: model)
+            } label: {
+                Label("Check a photo", systemImage: "photo.badge.magnifyingglass")
+            }
+            .accessibilityIdentifier("memoriesCheckPhoto")
+            NavigationLink {
                 WhereYouLiveView()
             } label: {
                 Label("Where you live", systemImage: "house")
@@ -315,6 +321,14 @@ private struct ScanProgressView: View {
                 )
                 .typeToken(.caption)
                 .foregroundStyle(Palette.textSecondary.color)
+                if scanner.phase == .scanning, let activity = scanner.activity {
+                    // What it's doing right now (#337).
+                    Label(activity.words, systemImage: "ellipsis.circle")
+                        .typeToken(.caption)
+                        .foregroundStyle(Palette.brand.color)
+                        .contentTransition(.opacity)
+                        .accessibilityIdentifier("scanActivity")
+                }
                 if scanner.phase == .scanning {
                     Button("Pause", systemImage: "pause.circle") { scanner.pause() }
                         .accessibilityIdentifier("scanPause")

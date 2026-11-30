@@ -57,6 +57,10 @@ struct ArtifactsApp: App {
         if arguments.contains("-sampleData"), arguments.contains("-inMemoryStore") {
             try? PreviewData.fillBuiltIns(Repository(context: container.mainContext))
         }
+        // A trip with places on the map, for the Atlas's routes (#321); also only in memory.
+        if arguments.contains("-sampleTrip"), arguments.contains("-inMemoryStore") {
+            try? PreviewData.addSampleTrip(to: Repository(context: container.mainContext))
+        }
         // Extra keepsakes for performance runs (ADR-0004), also only in memory.
         if arguments.contains("-inMemoryStore"),
            let flag = arguments.firstIndex(of: "-stressItems"),

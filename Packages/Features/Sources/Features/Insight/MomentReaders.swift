@@ -29,7 +29,7 @@ enum PhotoReader {
     /// the video (#299). One kept only in iCloud (#306) is read from a copy downloaded from iCloud
     /// when `download`, else from the small preview Photos keeps on the phone; a video there, from
     /// its still frame.
-    static func pictures(id: String, download: Bool = false) async -> [Picture] {
+    static func pictures(id: String, download: Bool = false, onDownload: (@Sendable () -> Void)? = nil) async -> [Picture] {
         #if os(iOS)
             if LibraryAssets.isVideo(id: id) {
                 let frames = await LibraryVideo.frames(id: id)
@@ -38,18 +38,26 @@ enum PhotoReader {
                 }
             }
         #endif
-        return await image(id: id, download: download).map { [$0] } ?? []
+        return await image(id: id, download: download, onDownload: onDownload).map { [$0] } ?? []
     }
 
     /// The photo (or a video's still frame) with this id, about `side` pixels on its long side:
     /// the copy on the phone; else, if `download`, one fetched from iCloud at that size (not the
     /// original); else the small preview Photos keeps even when the photo is in iCloud.
-    static func image(id: String, side: CGFloat = 1024, download: Bool = false) async -> Picture? {
+    static func image(
+        id: String,
+        side: CGFloat = 1024,
+        download: Bool = false,
+        onDownload: (@Sendable () -> Void)? = nil,
+    ) async -> Picture? {
         #if os(iOS)
             await Task.detached(priority: .utility) {
                 guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { return nil }
                 if let image = request(asset, side: side, mode: .highQualityFormat, network: false) {
                     return Picture(image: image, source: .onPhone)
+                }
+                if download {
+                    onDownload?()
                 }
                 if download, let image = request(asset, side: side, mode: .highQualityFormat, network: true) {
                     return Picture(image: image, source: .downloaded)

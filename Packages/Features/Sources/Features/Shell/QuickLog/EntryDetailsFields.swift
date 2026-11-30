@@ -149,6 +149,8 @@ struct EntryDetailsSheet: View {
                         knownPeople: repository.peopleNames(),
                         knownTags: repository.tagNames(),
                     )
+                    // Tags from what the photos show (#319).
+                    PhotoTagSuggestions(pictures: keptPhotos.map(\.data), tags: $details.tags)
                     TextField("A note to your future self", text: $details.notes, axis: .vertical)
                         .font(.system(.body, design: .serif).italic())
                         .lineLimit(1 ... 6)

@@ -353,9 +353,70 @@ struct AtlasFilterTests {
         #expect(AtlasFilterText.buttonLabel(count: 2) == "Filter, 2 filters on.")
         #expect(AtlasLogic.headline(visited: 0, isFiltered: true) == "Nothing matches these filters")
         // Through the years (#320).
-        #expect(AtlasLogic.headline(visited: 0, through: 2019) == "By 2019: nowhere yet")
-        #expect(AtlasLogic.headline(visited: 3, through: 2019).hasPrefix("By 2019: 3 countries"))
+        #expect(AtlasLogic.headline(visited: 0, through: "2019") == "By 2019: nowhere yet")
+        #expect(AtlasLogic.headline(visited: 3, through: "2019").hasPrefix("By 2019: 3 countries"))
         #expect(AtlasLogic.headline(visited: 0, isFiltered: false) == "Your countries will fill with ink here")
+    }
+}
+
+// MARK: - Trip routes (#321)
+
+@MainActor
+struct AtlasRouteTests {
+    private func placed(_ name: String, at latitude: Double, _ longitude: Double, on day: Int, in trip: Trip) -> Entry {
+        let item = Item(name: name)
+        item.latitude = latitude
+        item.longitude = longitude
+        let entry = Entry(date: Date(timeIntervalSinceReferenceDate: Double(day) * 86400))
+        entry.item = item
+        entry.trip = trip
+        return entry
+    }
+
+    @Test func aTripsPlacesAreJoinedInTheOrderYouWent() {
+        let trip = Trip(name: "Portugal")
+        let porto = placed("Porto café", at: 41.15, -8.61, on: 3, in: trip)
+        let lisbon = placed("Lisbon café", at: 38.72, -9.14, on: 1, in: trip)
+        let again = placed("Lisbon again", at: 38.72, -9.14, on: 2, in: trip)
+        let stamp = Entry(date: Date(timeIntervalSinceReferenceDate: 0))
+        stamp.item = Item(name: "Portugal")
+        trip.entries = [porto, lisbon, again, stamp]
+        let routes = AtlasLogic.routes(trips: [trip])
+        #expect(routes.count == 1)
+        // Lisbon (twice in a row, one stop), then Porto; the unplaced stamp isn't a stop.
+        #expect(routes.first?.stops.map(\.latitude) == [38.72, 41.15])
+    }
+
+    @Test func aTripWithOnePlaceIsntARoute() {
+        let trip = Trip(name: "Iceland")
+        trip.entries = [placed("Reykjavík", at: 64.15, -21.94, on: 1, in: trip)]
+        #expect(AtlasLogic.routes(trips: [trip]).isEmpty)
+    }
+
+    @Test func thePosterCountsPlacesAndTrips() {
+        #expect(AtlasPoster.counts(places: 48, trips: 6) == "48 places · 6 trips")
+        #expect(AtlasPoster.counts(places: 1, trips: 0) == "1 place")
+        #expect(AtlasPoster.counts(places: 2, trips: 1) == "2 places · 1 trip")
+    }
+
+    /// The poster faces where you've been: Portugal and Spain put the middle of the globe in Iberia.
+    @Test func thePosterFacesWhereYouveBeen() {
+        let camera = AtlasPoster.camera(facing: ["PT", "ES"], places: [])
+        #expect((35.0 ... 45.0).contains(camera.latitude))
+        #expect((-12.0 ... 0.0).contains(camera.longitude))
+    }
+
+    @Test func aLongLegCurvesAlongTheGlobe() throws {
+        let london = GeoPoint(longitude: -0.12, latitude: 51.5)
+        let tokyo = GeoPoint(longitude: 139.7, latitude: 35.7)
+        let arc = AtlasLogic.greatCircle(from: london, to: tokyo)
+        #expect(arc.count == 25)
+        let first = try #require(arc.first)
+        let last = try #require(arc.last)
+        #expect(abs(first.latitude - 51.5) < 1e-6)
+        #expect(abs(last.longitude - 139.7) < 1e-6)
+        // The great circle goes north, over Siberia, not along the straight line on a flat map.
+        #expect((arc.map(\.latitude).max() ?? 0) > 60)
     }
 }
 

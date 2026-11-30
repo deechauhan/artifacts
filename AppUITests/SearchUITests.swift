@@ -54,3 +54,25 @@ private extension XCUIElement {
         typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: text.count))
     }
 }
+
+@MainActor
+extension SearchUITests {
+    /// Ask your Artifacts (#317): a question read by the on-device model (on this Mac's simulator)
+    /// into chips, with only kept things as the answer.
+    func testAQuestionIsAnsweredFromWhatYouveKept() throws {
+        let app = launch(["-resetState", "-sampleData"])
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        search.typeText("films I watched this year")
+        let ask = app.buttons["askButton"]
+        guard ask.waitForExistence(timeout: 5) else {
+            throw XCTSkip("Apple Intelligence isn't available on this simulator")
+        }
+        ask.tap()
+        let chip = app.buttons.matching(identifier: "askChip").firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 60), "The question wasn't read")
+        XCTAssertTrue(app.buttons.matching(identifier: "askAnswer").firstMatch.waitForExistence(timeout: 5), "No answer")
+        attachScreenshot(of: app, named: "ask-answer")
+    }
+}

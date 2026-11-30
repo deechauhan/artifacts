@@ -10,9 +10,13 @@ import SwiftUI
 struct AtlasGlobe: View {
     let visited: Set<String>
     let places: [AtlasPlace]
+    /// Trips to draw as dotted lines (#321).
+    var routes: [AtlasRoute] = []
     let theme: AtlasTheme
     let onCountry: (String) -> Void
     let onPlace: (UUID) -> Void
+    /// Unrolled all the way into the flat map (#339).
+    var onUnrolled: () -> Void = {}
 
     @State private var movement = GlobeMovement.resting(GlobeCamera(longitude: 10, latitude: 30))
     /// How far zoomed in: 1 fits the globe on screen.
@@ -20,6 +24,8 @@ struct AtlasGlobe: View {
     @GestureState private var pinch = 1.0
     @State private var lastDrag: CGPoint?
     @State private var isDragging = false
+    /// 0 is the globe, 1 the flat map: pinching in (at the globe's own size) unrolls it (#339).
+    @State private var unroll = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let zoomRange = 1.0 ... 8.0
@@ -36,10 +42,18 @@ struct AtlasGlobe: View {
             let radius = Self.radius(fitting: proxy.size) * scale
             TimelineView(.animation(paused: !movement.isMoving)) { timeline in
                 let camera = movement.camera(at: timeline.date)
-                Canvas { context, _ in
+                Canvas { context, size in
+                    if unroll > 0 {
+                        // Unrolling into the flat map, as the stamp pad does (#339).
+                        let layout = GlobeLayout(size: size)
+                        let renderer = GlobeRenderer(projection: layout.projection(camera), moving: true)
+                        renderer.drawUnrolling(in: context, mapRect: layout.mapRect, progress: min(unroll, 1), visited: visited)
+                        return
+                    }
                     let projection = GlobeProjection(camera: camera, centre: centre, radius: radius)
                     let renderer = GlobeRenderer(projection: projection, moving: isDragging || movement.isMoving || pinch != 1)
                     renderer.draw(in: context, visited: visited, colours: theme.colours)
+                    drawRoutes(in: context, projection: projection)
                     drawPlaces(in: context, projection: projection)
                 }
             }
@@ -58,8 +72,20 @@ struct AtlasGlobe: View {
         .accessibilityHint("Drag to roll the globe, pinch to zoom. The filter and the country list are on the toolbar.")
         .accessibilityAddTraits(.allowsDirectInteraction)
         .accessibilityAction(named: "Zoom in") { zoomBy(2) }
+        .accessibilityAction(named: "Unroll into the map") { onUnrolled() }
         .accessibilityAction(named: "Zoom out") { zoomBy(0.5) }
         .accessibilityIdentifier("atlasGlobe")
+        .overlay(alignment: .topTrailing) {
+            if unroll == 0 {
+                GlobeButton(title: "Unroll", systemImage: "arrow.down.left.and.arrow.up.right", identifier: "atlasUnroll") {
+                    finishUnroll()
+                }
+                .accessibilityHint("Unrolls the globe into the flat map")
+                // Under the headline.
+                .padding(.top, 56)
+                .padding(.trailing, Spacing.small)
+            }
+        }
     }
 
     /// "12 countries and 48 places on the globe."
@@ -75,6 +101,31 @@ struct AtlasGlobe: View {
     }
 
     // MARK: - Drawing
+
+    /// Each trip a dotted line in its own ink, curving with the globe; the part round the back is
+    /// left out.
+    private func drawRoutes(in context: GraphicsContext, projection: GlobeProjection) {
+        let style = StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 5])
+        for route in routes {
+            var path = Path()
+            var drawing = false
+            for (start, end) in zip(route.stops, route.stops.dropFirst()) {
+                for point in AtlasLogic.greatCircle(from: start, to: end) {
+                    if let spot = projection.screen(of: point) {
+                        if drawing {
+                            path.addLine(to: spot)
+                        } else {
+                            path.move(to: spot)
+                        }
+                        drawing = true
+                    } else {
+                        drawing = false
+                    }
+                }
+            }
+            context.stroke(path, with: .color(route.ink), style: style)
+        }
+    }
 
     /// Each place a dot of its collection's ink, ringed so it shows on any colour; bigger as
     /// you zoom in.
@@ -113,12 +164,54 @@ struct AtlasGlobe: View {
             }
     }
 
+    /// Pinching out zooms in; pinching in at the globe's own size unrolls it into the map (#339).
     private var magnify: some Gesture {
         MagnifyGesture()
             .updating($pinch) { value, state, _ in state = value.magnification }
+            .onChanged { value in
+                guard zoom <= 1.01, value.magnification < 1, !reduceMotion else { return }
+                unroll = GlobeMotion.unrollProgress(magnification: value.magnification)
+            }
             .onEnded { value in
+                if zoom <= 1.01, value.magnification < 1 {
+                    if GlobeMotion.unrollCommits(magnification: value.magnification, reduceMotion: reduceMotion) {
+                        finishUnroll()
+                    } else {
+                        animateUnroll(to: 0)
+                    }
+                    return
+                }
                 zoom = min(max(zoom * value.magnification, Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
             }
+    }
+
+    /// Unrolls the rest of the way, then hands over to the map.
+    func finishUnroll() {
+        guard !reduceMotion else {
+            onUnrolled()
+            return
+        }
+        zoom = 1
+        animateUnroll(to: 1) { onUnrolled() }
+    }
+
+    /// The morph eased to `target` (a Canvas doesn't animate a value by itself).
+    private func animateUnroll(to target: Double, then done: @escaping () -> Void = {}) {
+        let start = unroll
+        let duration = GlobeMotion.unrollDuration
+        Task { @MainActor in
+            let began = Date.now
+            while true {
+                let elapsed = Date.now.timeIntervalSince(began) / duration
+                let eased = GlobeMovement.easeInOut(min(elapsed, 1))
+                unroll = start + (target - start) * eased
+                if elapsed >= 1 {
+                    break
+                }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+            done()
+        }
     }
 
     private func zoomBy(_ factor: Double) {

@@ -9,9 +9,11 @@ struct AtlasFilter: Equatable {
     var fromYear: Int?
     var toYear: Int?
     var trip: UUID?
+    /// Through time (#338): only what was savoured by then.
+    var until: Date?
 
     var isActive: Bool {
-        !collections.isEmpty || fromYear != nil || toYear != nil || trip != nil
+        !collections.isEmpty || fromYear != nil || toYear != nil || trip != nil || until != nil
     }
 
     /// Whether `entry` passes: in a chosen collection, in the year range, on the chosen trip.
@@ -20,6 +22,9 @@ struct AtlasFilter: Equatable {
             guard let id = entry.item?.collection?.id, collections.contains(id) else { return false }
         }
         if let trip, entry.trip?.id != trip {
+            return false
+        }
+        if let until, entry.date > until {
             return false
         }
         if fromYear != nil || toYear != nil {

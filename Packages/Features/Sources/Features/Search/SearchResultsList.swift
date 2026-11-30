@@ -15,8 +15,21 @@ struct SearchResultsList: View {
 
     var body: some View {
         let groups = groups
+        let asks = AskArtifacts.isAvailable && AskArtifacts.isQuestion(GlobalSearch.trimmed(query))
         Group {
-            if groups.isEmpty {
+            if asks {
+                // A question: Ask your Artifacts (#317), with what matches by name below.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Spacing.xl) {
+                        AskCard(question: GlobalSearch.trimmed(query))
+                        ForEach(groups) { group in
+                            SearchGroupSection(group: group)
+                        }
+                    }
+                    .padding(Spacing.large)
+                }
+                .accessibilityIdentifier("searchResults")
+            } else if groups.isEmpty {
                 ContentUnavailableView.search(text: GlobalSearch.trimmed(query))
                     .accessibilityIdentifier("searchNoResults")
             } else {

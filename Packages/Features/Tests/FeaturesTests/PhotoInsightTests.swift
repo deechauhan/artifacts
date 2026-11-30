@@ -156,15 +156,34 @@ struct ModelJudgeTests {
         #expect(ModelJudge.readable("PERFECT DAYS") == "Perfect Days")
         #expect(ModelJudge.readable("McDonald's") == "McDonald's")
         #expect(ModelJudge.readable("2046") == "2046")
-        let verdict = ModelJudge.Verdict(keepsake: .cafe, name: "Blue Bottle", reason: "A latte")
+        let verdict = ModelJudge.Verdict(keepsake: .cafe, name: "Blue Bottle", others: [], reason: "A latte")
         let guess = try #require(ModelJudge.guess(from: verdict, evidence: evidence))
         #expect(guess.kind == .cafes)
         #expect(guess.name == nil)
         #expect(guess.reasons.contains { $0.contains("dropped") })
     }
 
+    /// The other places it weighed (#336) are offered only if they're really nearby.
+    @Test func theOthersItWeighedAreOfferedIfTheyreNearby() throws {
+        let upstairs = MomentEvidence(
+            labels: ["pizza": 0.8],
+            places: [
+                NearbyPlace(name: "McDonald's", kind: .restaurant, metres: 10),
+                NearbyPlace(name: "Franco Manca", kind: .restaurant, metres: 15),
+            ],
+        )
+        let verdict = ModelJudge.Verdict(
+            keepsake: .restaurant, name: "Franco Manca", others: ["McDonald's", "Made Up Bistro"], reason: "Pizza in the photos",
+        )
+        let guess = try #require(ModelJudge.guess(from: verdict, evidence: upstairs))
+        #expect(guess.name == "Franco Manca")
+        #expect(guess.alternatives == ["McDonald's"])
+        // The cross-check is in what the model is told.
+        #expect(ModelJudge.instructions.contains("pizza is never McDonald's"))
+    }
+
     @Test func nothingIsNoGuess() {
-        let verdict = ModelJudge.Verdict(keepsake: .nothing, name: "", reason: "A street")
+        let verdict = ModelJudge.Verdict(keepsake: .nothing, name: "", others: [], reason: "A street")
         #expect(ModelJudge.guess(from: verdict, evidence: evidence) == nil)
     }
 
@@ -270,5 +289,15 @@ struct MemoriesQueueTests {
         #expect(abs(since.timeIntervalSinceNow + 30 * 86400) < 3600 * 2)
         insight.days = PhotoInsight.everything
         #expect(insight.since == nil)
+    }
+}
+
+/// What the scan says it's doing (#337).
+struct ScanActivityTests {
+    @Test func eachStepSaysWhatItsDoing() {
+        #expect(ScanActivity.reading(photo: 2, total: 3).words == "Reading photo 2 of 3")
+        #expect(ScanActivity.downloading(photo: 1, total: 3).words == "Downloading photo 1 of 3 from iCloud")
+        #expect(ScanActivity.askingMaps.words == "Asking Apple Maps what was nearby")
+        #expect(ScanActivity.askingModel.words == "Checking with Apple Intelligence")
     }
 }

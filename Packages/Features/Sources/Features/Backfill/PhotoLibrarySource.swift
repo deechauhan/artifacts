@@ -23,6 +23,8 @@ enum PhotoAccess: Equatable {
 /// One page of the library's photos that have a place, and where the next page starts.
 struct PhotoPage: Equatable {
     var sightings: [PhotoSighting]
+    /// Photos with a date but no place (a camera not linked to a phone, #332).
+    var unplaced: [UnplacedPhoto] = []
     /// Where to ask for the page after this one: a position in the library, oldest first.
     var next: Int
     /// How many photos the library holds, with or without a place.
@@ -84,10 +86,15 @@ private func readPhotoPage(from index: Int, limit: Int) -> PhotoPage {
     let assets = LibraryAssets.fetch()
     let end = min(index + limit, assets.count)
     var sightings: [PhotoSighting] = []
+    var unplaced: [UnplacedPhoto] = []
     if index < end {
         for position in index ..< end {
             let asset = assets.object(at: position)
-            guard let date = asset.creationDate, let location = asset.location else { continue }
+            guard let date = asset.creationDate else { continue }
+            guard let location = asset.location else {
+                unplaced.append(UnplacedPhoto(id: asset.localIdentifier, date: date))
+                continue
+            }
             sightings.append(PhotoSighting(
                 id: asset.localIdentifier,
                 date: date,
@@ -95,7 +102,7 @@ private func readPhotoPage(from index: Int, limit: Int) -> PhotoPage {
             ))
         }
     }
-    return PhotoPage(sightings: sightings, next: max(end, index), total: assets.count)
+    return PhotoPage(sightings: sightings, unplaced: unplaced, next: max(end, index), total: assets.count)
 }
 
 /// A holder for what the photo library hands back, so it can be gathered inside its callback.

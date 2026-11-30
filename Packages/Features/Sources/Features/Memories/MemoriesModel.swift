@@ -1,4 +1,5 @@
 import Foundation
+import Geo
 import Model
 import Observation
 import Photos
@@ -79,11 +80,54 @@ final class MemoriesModel {
     /// Every trip in your photos and why each is or isn't waiting in the Journal (#309): the same
     /// trips the Journal offers from.
     func trips(repository: Repository) -> [(trip: VisitCluster, standing: VisitStanding)] {
+        _ = decisionsChanged
         let decisions = VisitDecisions()
         let base = home.current.flatMap { HomeBase.centre(of: visits, in: $0.countryCode) }
         return repository.trips(
             from: visits, handled: decisions.handled, home: home, homeBase: base, ignoredCountries: decisions.ignoredCountries,
+        ) + keptSpanTrips.map { (trip: $0, standing: .alreadyKept) }
+    }
+
+    /// Bumped whenever a trip is kept or turned down, so views reading decisions (kept in
+    /// UserDefaults, which isn't observed) read them again.
+    private(set) var decisionsChanged = 0
+
+    /// Runs of photos nothing places, not yet dealt with (#332).
+    var unplacedSpans: [UnplacedSpan] {
+        _ = decisionsChanged
+        let handled = VisitDecisions().handled
+        return backfill.unplacedSpans.filter { !handled.contains($0.id) }.sorted { $0.start > $1.start }
+    }
+
+    /// Keeps a run of photos without a place as a trip to `countryCode` (and `city`), once you've
+    /// said (or confirmed) where it was (#332): stamped and kept with its photos like any trip.
+    func addTrip(_ span: UnplacedSpan, in countryCode: String, city: String?, repository: Repository) {
+        guard let country = CountryCatalog.shared.country(code: countryCode) else { return }
+        // Where it was: your nearest photo in that country, else the country's middle.
+        let near = [span.before, span.after].compactMap(\.self)
+            .first { CountryCatalog.shared.country(at: $0.point)?.code == countryCode }
+        let centre = near?.point ?? InkGlobeWorld.shared.country(code: countryCode)?.anchor.point
+            ?? GeoPoint(longitude: 0, latitude: 0)
+        let visit = VisitCluster(
+            id: span.id, start: span.start, end: span.end, centre: centre, photoCount: span.count,
+            sampleIDs: span.sampleIDs, countryCode: country.code, countryName: country.name,
         )
+        keep(.trip(visit), city: city, repository: repository)
+        KeptSpans().set(country.code, for: span.id)
+    }
+
+    /// The runs without a place you've said where they were, as trips there (#332).
+    private var keptSpanTrips: [VisitCluster] {
+        let kept = KeptSpans()
+        return backfill.unplacedSpans.compactMap { span in
+            guard let code = kept.country(for: span.id),
+                  let country = CountryCatalog.shared.country(code: code) else { return nil }
+            return VisitCluster(
+                id: span.id, start: span.start, end: span.end,
+                centre: InkGlobeWorld.shared.country(code: code)?.anchor.point ?? GeoPoint(longitude: 0, latitude: 0),
+                photoCount: span.count, sampleIDs: span.sampleIDs, countryCode: code, countryName: country.name,
+            )
+        }
     }
 
     /// Adds a visit as a trip from "Places in your photos", whatever the Journal made of it: its
@@ -234,6 +278,7 @@ final class MemoriesModel {
         for id in trip.memberIDs {
             decisions.markHandled(id)
         }
+        decisionsChanged += 1
         refreshOffered(repository: repository)
     }
 
@@ -243,6 +288,7 @@ final class MemoriesModel {
     /// Forgets the scan and every decision (Delete all data).
     static func reset() {
         UserDefaults.standard.removeObject(forKey: introducedKey)
+        KeptSpans().reset()
         MemoryScanStore().erase()
         MemoryScanner.shared.forgetEverything()
     }

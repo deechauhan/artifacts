@@ -26,6 +26,8 @@ final class MemoryScanner {
     }
 
     private(set) var phase = Phase.idle
+    /// What it's doing right now, while it looks (#337).
+    private(set) var activity: ScanActivity?
     private(set) var state: ScanState
     private let store: MemoryScanStore
     /// How many moments between saves.
@@ -89,6 +91,8 @@ final class MemoryScanner {
         var analyzer = MomentAnalyzer()
         // Photos kept only in iCloud: downloaded to read when on Wi-Fi, else their previews (#306).
         analyzer.downloads = await CloudPhotos.mayDownload()
+        analyzer.report = { [weak self] activity in self?.activity = activity }
+        defer { activity = nil }
         var sinceSave = 0
         for moment in moments where !state.processed.contains(moment.id) {
             if stopRequested || Task.isCancelled {

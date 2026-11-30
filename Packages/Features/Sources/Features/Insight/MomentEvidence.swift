@@ -45,6 +45,8 @@ struct MomentGuess: Codable, Equatable, Sendable {
     let confidence: Double
     /// Why, in plain words, for the Labs screen.
     let reasons: [String]
+    /// Other nearby places it could be, most likely first (#336), to choose from before keeping.
+    var alternatives: [String]?
 }
 
 extension MomentGuess {
@@ -60,6 +62,7 @@ extension MomentGuess {
             name: model.name ?? rules.name,
             confidence: max(model.confidence, rules.confidence),
             reasons: model.reasons,
+            alternatives: model.alternatives,
         )
     }
 }
