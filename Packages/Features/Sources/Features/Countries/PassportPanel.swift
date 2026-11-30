@@ -52,26 +52,35 @@ struct PassportPanel: View {
         .accessibilityIdentifier("passportProgress")
     }
 
+    /// Each continent as a small chip in one row you can swipe along: seven full-width bars pushed
+    /// the globe and its search below the fold.
     private var continents: some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            ForEach(progress.continents) { part in
-                HStack(spacing: Spacing.medium) {
-                    Text(part.continent.name)
-                        .typeToken(.callout)
-                        .foregroundStyle(Palette.textPrimary.color)
-                        .frame(width: 112, alignment: .leading)
-                    MacronBar(progress: part.fraction)
-                    Text("\(part.stamped)/\(part.total)")
-                        .font(.system(.callout, design: .serif))
-                        .monospacedDigit()
-                        .foregroundStyle(Palette.textSecondary.color)
-                        .frame(minWidth: 44, alignment: .trailing)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Spacing.small) {
+                ForEach(progress.continents) { part in
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
+                        HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+                            Text(part.continent.name)
+                                .typeToken(.caption)
+                                .foregroundStyle(Palette.textPrimary.color)
+                            Text("\(part.stamped)/\(part.total)")
+                                .font(.system(.caption, design: .serif))
+                                .monospacedDigit()
+                                .foregroundStyle(Palette.textSecondary.color)
+                        }
+                        MacronBar(progress: part.fraction, height: 3)
+                            .frame(width: 72)
+                    }
+                    .padding(.horizontal, Spacing.medium)
+                    .padding(.vertical, Spacing.small)
+                    .background(Palette.surface.color, in: RoundedRectangle(cornerRadius: Radius.medium))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(part.spoken)
+                    .accessibilityIdentifier("continentProgress-\(part.continent.name)")
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(part.spoken)
-                .accessibilityIdentifier("continentProgress-\(part.continent.name)")
             }
         }
+        .scrollClipDisabled()
     }
 
     private func load() {

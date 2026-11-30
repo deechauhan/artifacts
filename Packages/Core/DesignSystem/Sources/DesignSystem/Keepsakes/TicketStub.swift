@@ -119,6 +119,9 @@ public struct TicketStub: KeepsakeTemplate {
             Text(relish)
                 .font(.system(.headline, design: .serif).italic())
                 .foregroundStyle(Palette.brand.color)
+                // Smaller rather than hyphenated ("Unforget-table") on a narrow stub.
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
         }
     }
 

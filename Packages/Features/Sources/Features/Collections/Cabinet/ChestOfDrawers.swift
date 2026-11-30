@@ -175,28 +175,45 @@ private struct Storeroom: View {
     @State private var isTargeted = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            Text("Storeroom")
-                .typeToken(.headline)
-                .foregroundStyle(Palette.textSecondary.color)
-                .accessibilityAddTraits(.isHeader)
+        Group {
             if drawers.isEmpty {
-                Text("Drop a drawer here to put it away")
-                    .font(.system(.footnote, design: .serif).italic())
-                    .foregroundStyle(Palette.textSecondary.color)
+                // Empty, it's a slim shelf: just somewhere to drop a drawer.
+                HStack(spacing: Spacing.small) {
+                    Image(systemName: "tray")
+                        .foregroundStyle(isTargeted ? Palette.brand.color : Palette.textSecondary.color)
+                        .accessibilityHidden(true)
+                    Text("Storeroom")
+                        .typeToken(.callout)
+                        .foregroundStyle(Palette.textSecondary.color)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("· drop a drawer here to put it away")
+                        .font(.system(.footnote, design: .serif).italic())
+                        .foregroundStyle(Palette.textSecondary.color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .padding(.horizontal, Spacing.medium)
+                .padding(.vertical, Spacing.small)
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Spacing.small) {
-                        ForEach(drawers) { collection in
-                            StoredDrawer(collection: collection) { takeOut(collection) }
+                VStack(alignment: .leading, spacing: Spacing.small) {
+                    Text("Storeroom")
+                        .typeToken(.headline)
+                        .foregroundStyle(Palette.textSecondary.color)
+                        .accessibilityAddTraits(.isHeader)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Spacing.small) {
+                            ForEach(drawers) { collection in
+                                StoredDrawer(collection: collection) { takeOut(collection) }
+                            }
                         }
                     }
                 }
+                .padding(Spacing.medium)
             }
         }
-        .padding(Spacing.medium)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.surface.color.opacity(isTargeted ? 1 : 0.85), in: RoundedRectangle(cornerRadius: Radius.medium))
+        // Solid, so the drawers scrolling under it don't show through.
+        .background(Palette.surface.color, in: RoundedRectangle(cornerRadius: Radius.medium))
         .overlay(
             RoundedRectangle(cornerRadius: Radius.medium)
                 .strokeBorder(

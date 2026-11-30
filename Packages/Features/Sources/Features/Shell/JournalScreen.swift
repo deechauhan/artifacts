@@ -54,7 +54,7 @@ struct JournalScreen: View {
                     NavigationLink {
                         TripsScreen()
                     } label: {
-                        Image(systemName: "airplane")
+                        Image(systemName: "suitcase.rolling")
                     }
                     .accessibilityLabel("Trips")
                     .accessibilityIdentifier("tripsButton")

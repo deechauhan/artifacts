@@ -178,11 +178,7 @@ struct CollectionsScreen: View {
                 namespace: drawerZoom,
                 luckyDips: luckyDips,
             )
-            Text("Swipe to turn · pull a drawer toward you to open it")
-                .font(.system(.footnote, design: .serif).italic())
-                .foregroundStyle(Palette.textSecondary.color)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            GestureHint("Swipe to turn · pull a drawer toward you to open it", key: "cabinet")
                 .padding(.horizontal, Spacing.large)
             // A spin for a forgotten keepsake (a hard fling of the cabinet does the same).
             if visible.contains(where: { !($0.items ?? []).isEmpty }) {

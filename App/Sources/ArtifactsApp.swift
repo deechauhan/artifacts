@@ -31,6 +31,10 @@ struct ArtifactsApp: App {
             UserDefaults.standard.removeObject(forKey: "cabinet.front")
             UserDefaults.standard.removeObject(forKey: "atlas.style")
             UserDefaults.standard.removeObject(forKey: "atlas.theme")
+            UserDefaults.standard.removeObject(forKey: "atlas.satellite")
+            UserDefaults.standard.removeObject(forKey: "hint.cabinet")
+            UserDefaults.standard.removeObject(forKey: "hint.riffle")
+            UserDefaults.standard.removeObject(forKey: AccentInk.storageKey)
             AppLockDefaults.reset()
             HomeStore().reset()
             // Trips kept or turned down in an earlier run would hide them from this one.

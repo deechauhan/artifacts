@@ -24,10 +24,10 @@ struct CustomFieldsForm: View {
         switch field.type {
         case .text:
             TextField(field.name, text: textBinding(field))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.paper)
         case .number:
             TextField(field.name, value: numberBinding(field), format: .number)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.paper)
                 .decimalKeyboard()
         case .choice:
             Picker(field.name, selection: choiceBinding(field)) {

@@ -15,8 +15,11 @@ public enum Palette {
     public static let surfaceRaised = ColorToken("surfaceRaised", light: "#F1EAF0", dark: "#2B2233")
     /// The fill of every keepsake.
     public static let keepsakePaper = ColorToken("keepsakePaper", light: "#FFFBF4", dark: "#241C2B")
-    /// Selected states and visited tints behind text.
-    public static let plumWash = ColorToken("plumWash", light: "#EFE3F5", dark: "#2F2140")
+    /// Selected states and visited tints behind text: a wash of the chosen ink (plum by default).
+    public static var plumWash: ColorToken {
+        InkStore.shared.ink.wash
+    }
+
     /// Highlights and the "No. 1" badge field.
     public static let saffronWash = ColorToken("saffronWash", light: "#FBEBD0", dark: "#33261A")
 
@@ -29,8 +32,12 @@ public enum Palette {
 
     // MARK: - Brand
 
-    /// Plum ink (lilac in dark mode).
-    public static let brand = ColorToken("brand", light: "#6B2D8C", dark: "#C9A3EC")
+    /// The chosen ink: plum (lilac in dark mode) unless another is picked in Settings. Reading it
+    /// in a view's body observes the choice, so the view redraws when it changes.
+    public static var brand: ColorToken {
+        InkStore.shared.ink.brand
+    }
+
     /// Text and icons drawn on top of `brand`.
     public static let onBrand = ColorToken("onBrand", light: "#FFFFFF", dark: "#15101A")
     /// Saffron fill for macron bars and glints. Never use it as text on paper (1.9:1).
@@ -53,8 +60,16 @@ public enum Palette {
 
     public static let separator = ColorToken("separator", light: "#E4DAE3", dark: "#3A3042")
 
-    public static let backgrounds = [background, surface, surfaceRaised, keepsakePaper, plumWash, saffronWash]
-    public static let text = [textPrimary, textSecondary, brand, saffronInk]
+    public static var backgrounds: [ColorToken] {
+        [background, surface, surfaceRaised, keepsakePaper, plumWash, saffronWash]
+    }
+
+    public static var text: [ColorToken] {
+        [textPrimary, textSecondary, brand, saffronInk]
+    }
+
     public static let hero = [aubergineTop, aubergineBottom]
-    public static let all = backgrounds + text + [onBrand, saffron, onSaffron] + hero + [onAubergine, separator]
+    public static var all: [ColorToken] {
+        backgrounds + text + [onBrand, saffron, onSaffron] + hero + [onAubergine, separator]
+    }
 }

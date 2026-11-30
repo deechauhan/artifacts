@@ -124,7 +124,7 @@ private struct MemoryView: View {
             }
             if needsName || typingOther {
                 TextField("What was it called?", text: $name)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.paper)
                     .accessibilityIdentifier("memoryName")
             }
             HStack {

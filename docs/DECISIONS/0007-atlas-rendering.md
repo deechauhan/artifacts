@@ -1,6 +1,6 @@
 # 0007 — Atlas rendering: ink, pins and bubbles at thousands of places
 
-- **Status:** Accepted (device timings pending, #149)
+- **Status:** Accepted (device timings pending, #149); amended by [0008](0008-atlas-unroll.md)
 - **Date:** 2026-11-29
 - **Issue:** #120 (spike), built in #307
 - **Supersedes:** 0003 (map clustering: MKMapView vs ClusterMap)

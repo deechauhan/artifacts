@@ -31,7 +31,7 @@ struct NameTokensField: View {
                 }
             }
             TextField(prompt, text: $typed)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.paper)
                 .autocorrectionDisabled()
                 .submitLabel(.done)
                 .onSubmit { add(typed) }
@@ -154,7 +154,7 @@ struct EntryDetailsSheet: View {
                     TextField("A note to your future self", text: $details.notes, axis: .vertical)
                         .font(.system(.body, design: .serif).italic())
                         .lineLimit(1 ... 6)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.paper)
                         .accessibilityIdentifier("entryNotes")
                     if let fields = repository.entry(id: entryID)?.item?.collection?.fields, !fields.isEmpty {
                         CustomFieldsForm(fields: fields, values: $details.extra)

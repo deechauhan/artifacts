@@ -1,3 +1,4 @@
+import DesignSystem
 import Foundation
 import SwiftUI
 
@@ -44,6 +45,8 @@ public struct RootView: View {
             OnboardingFlow { hasOnboarded = true }
         }
         .appLockWindow(lock)
+        // Plum everywhere, onboarding included: nothing in the app is system blue.
+        .tint(Palette.brand.color)
         .onChange(of: scenePhase) { _, phase in
             lock.scenePhaseChanged(to: phase)
             // Leaving the app with photos still to look through: ask iOS to carry on while charging.
