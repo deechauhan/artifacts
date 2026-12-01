@@ -59,6 +59,25 @@ final class MemoryScanner {
         state.pending
     }
 
+    /// Moments from photos shared to Artifacts (#300), offered first.
+    var shared: [String] {
+        state.shared ?? []
+    }
+
+    /// Offers a moment found from a shared photo (#300), first in the queue. One already kept stays
+    /// kept; one turned down before is offered again, since it was shared on purpose.
+    func offer(_ finding: InsightFinding) {
+        if let index = state.findings.firstIndex(where: { $0.id == finding.id }) {
+            guard state.findings[index].status != .added else { return }
+            state.findings[index].status = .suggested
+        } else {
+            state.findings.append(finding)
+        }
+        state.processed.insert(finding.moment.id)
+        state.shared = (state.shared ?? []).filter { $0 != finding.id } + [finding.id]
+        save()
+    }
+
     /// Asks the scan to stop at the next moment: it saves and goes to `.paused`.
     func pause() {
         stopRequested = true

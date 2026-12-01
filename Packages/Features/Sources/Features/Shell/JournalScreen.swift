@@ -23,6 +23,9 @@ struct JournalScreen: View {
     @Query(sort: \Entry.date, order: .reverse) private var entries: [Entry]
     /// How many slow breaths the ghost keepsake takes when the Journal appears.
     static let breaths = 3
+    /// Bumped when photos shared to Artifacts were offered as memories (#300): they open.
+    var sharedMemories = 0
+    @State private var openedShared = 0
     /// Opens quick-log with that kind's blank already drawn.
     let onSavour: (CollectionKind) -> Void
 
@@ -81,6 +84,12 @@ struct JournalScreen: View {
             }
         }
         .task(id: hasOnboarded || Self.skipsOnboarding) { introduceMemories() }
+        // Photos shared to Artifacts: their memories open, first in the queue (#300).
+        .task(id: sharedMemories) {
+            guard sharedMemories > openedShared else { return }
+            openedShared = sharedMemories
+            isShowingMemories = true
+        }
         // Carries on looking where it left off, once it knows where you live.
         .task(id: memories.needsHome) {
             guard Self.showsMemories, !memories.needsHome else { return }

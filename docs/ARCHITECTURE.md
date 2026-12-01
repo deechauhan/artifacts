@@ -18,6 +18,7 @@
 
 ```
 ArtifactsApp        — app target, navigation, composition root
+ShareExtension   — Photos → Share → Artifacts (#300): leaves what's shared in the app group's inbox
 Features/        — Timeline, QuickLog, Collections, EntryDetail, Map, Settings, Import
 Core/Model       — SwiftData models + migrations (VersionedSchema)
 Core/Storage     — ModelContainer setup, repositories, export/import (backup format)
@@ -25,6 +26,8 @@ Core/Geo         — country polygons, point-in-polygon, reverse-geocode helpers
 Core/Sources     — PlaceSearch (MapKit), WikidataFilms (film search), CountryCatalog, AirlineCatalog
 Core/Ranking     — pairwise comparison ranking engine
 Core/DesignSystem— colours, type, components
+Core/Inbox       — the shared inbox in the app group (`group.app.artifacts.Artifacts`) the share
+                   extension writes and the app takes from (#300)
 ```
 
 ## Data model (CloudKit-compatible)

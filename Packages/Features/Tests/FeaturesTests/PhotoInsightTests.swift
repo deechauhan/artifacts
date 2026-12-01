@@ -257,6 +257,19 @@ struct MemoriesQueueTests {
         #expect(queue.map(\.id) == ["moment:coffee", "trip:lisbon", "moment:old"])
     }
 
+    @Test func sharedMomentsComeFirstTheLatestShareFirst() {
+        let queue = MemoriesQueue.make(
+            trips: [trip("lisbon", daysAgo: 1)],
+            moments: [
+                moment("coffee", daysAgo: 2, guess: cafe),
+                moment("old share", daysAgo: 400, guess: cafe),
+                moment("new share", daysAgo: 300, guess: cafe),
+            ],
+            first: ["old share", "new share"],
+        )
+        #expect(queue.map(\.id) == ["moment:new share", "moment:old share", "trip:lisbon", "moment:coffee"])
+    }
+
     @Test func handledMomentsAndOnesWithNoGuessAreLeftOut() {
         let queue = MemoriesQueue.make(
             trips: [],

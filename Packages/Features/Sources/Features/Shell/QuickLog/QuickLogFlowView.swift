@@ -30,6 +30,7 @@ struct QuickLogFlowView: View {
     init(
         collection: ExperienceCollection,
         again: Item? = nil,
+        shared: SharedDraft? = nil,
         startedAt: Date,
         onSealed: @escaping (String, UUID) -> Void,
     ) {
@@ -39,7 +40,11 @@ struct QuickLogFlowView: View {
         _item = State(initialValue: again)
         _stage = State(initialValue: again == nil ? .pick : .seal)
         let lastRating = again?.entries?.max { $0.date < $1.date }?.rating
-        _savouring = State(initialValue: Savouring(rating: lastRating))
+        _savouring = State(initialValue: Savouring(
+            date: shared?.date ?? .now,
+            rating: lastRating,
+            photos: shared?.photos ?? [],
+        ))
     }
 
     private var repository: Repository {

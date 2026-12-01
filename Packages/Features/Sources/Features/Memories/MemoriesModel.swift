@@ -37,9 +37,25 @@ enum Memory: Identifiable, Equatable {
 /// The memories queue: trips and moments, newest first, without the ones already kept or
 /// turned down (#279).
 enum MemoriesQueue {
-    static func make(trips: [VisitCluster], moments: [InsightFinding]) -> [Memory] {
+    /// Newest first, except moments from photos you shared (#300), which come before everything,
+    /// the latest share first.
+    static func make(trips: [VisitCluster], moments: [InsightFinding], first shared: [String] = []) -> [Memory] {
         let found = trips.map(Memory.trip) + moments.filter { $0.verdict != nil && $0.status == .suggested }.map(Memory.moment)
-        return found.sorted { $0.date > $1.date }
+        let order = Dictionary(shared.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: max)
+        func rank(_ memory: Memory) -> Int? {
+            if case let .moment(finding) = memory {
+                return order[finding.id]
+            }
+            return nil
+        }
+        return found.sorted { first, second in
+            switch (rank(first), rank(second)) {
+            case let (.some(one), .some(two)): one > two
+            case (.some, .none): true
+            case (.none, .some): false
+            case (.none, .none): first.date > second.date
+            }
+        }
     }
 }
 
@@ -151,7 +167,7 @@ final class MemoriesModel {
     }
 
     var queue: [Memory] {
-        MemoriesQueue.make(trips: offered, moments: scanner.pending)
+        MemoriesQueue.make(trips: offered, moments: scanner.pending, first: scanner.shared)
     }
 
     var current: Memory? {
