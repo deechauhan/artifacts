@@ -55,9 +55,12 @@ struct GlobeChips: View {
                 .padding(.horizontal, Spacing.small)
                 .padding(.vertical, Spacing.xxs)
                 .background(isAimed ? Palette.brand.color : Color.clear, in: Capsule())
+                .glassEffect(.regular.interactive(), in: Capsule())
+                // A small chip, but a full-size target.
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: Capsule())
         .accessibilityAddTraits(isAimed ? .isSelected : [])
         .accessibilityHint("Turns the globe to it")
         .accessibilityIdentifier("globeChip-\(code)")

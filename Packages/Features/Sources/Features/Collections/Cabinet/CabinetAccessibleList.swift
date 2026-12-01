@@ -1,3 +1,4 @@
+import DesignSystem
 import Model
 import SwiftUI
 
@@ -7,14 +8,25 @@ struct CabinetAccessibleList: View {
     let collections: [ExperienceCollection]
     let actions: CabinetActions
 
+    /// Stacked, each the size of the whole cabinet, so every word drawn on the drum lies inside an
+    /// element: laid out in a column, the drum's own text (a drawer's name, its stat) fell between
+    /// the buttons, and the accessibility audit flagged it as text VoiceOver couldn't reach (#251).
+    /// The sort priorities keep VoiceOver going through them in the cabinet's order.
     var body: some View {
-        VStack {
+        ZStack {
             ForEach(Array(collections.enumerated()), id: \.element.id) { index, collection in
                 AccessibleDrawer(collection: collection, index: index, actions: actions)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilitySortPriority(Double(collections.count - index + 1))
             }
             Button("New collection", action: actions.create)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilitySortPriority(0)
                 .accessibilityIdentifier("newCollectionDrawer")
         }
+        // The neighbouring drawers peek in from the screen's edges, past the cabinet's margins:
+        // reach out to them too.
+        .padding(.horizontal, -Spacing.large)
     }
 }
 

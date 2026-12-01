@@ -218,20 +218,28 @@ struct StampPad: View {
                     .accessibilityIdentifier("stampCounter")
             }
             Spacer(minLength: Spacing.small)
-            Button("A to Z") { showsList = true }
-                .typeToken(.callout)
-                .accessibilityHint("Every country in a list")
-                .accessibilityIdentifier("stampList")
+            Button {
+                showsList = true
+            } label: {
+                Text("A to Z")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .typeToken(.callout)
+            .accessibilityHint("Every country in a list")
+            .accessibilityIdentifier("stampList")
         }
     }
 
     private var search: some View {
-        TextField("Find a country, Return stamps it", text: $query)
+        // A short prompt: a long one runs off the field at larger text sizes.
+        TextField("Find a country", text: $query)
             .textFieldStyle(.paper)
             .autocorrectionDisabled()
             .submitLabel(.done)
             .onChange(of: query) { fly(to: query) }
             .onSubmit(stampSearch)
+            .accessibilityHint("Return stamps it")
             .accessibilityIdentifier("stampSearch")
     }
 
