@@ -8,7 +8,11 @@ final class PhotoPlacesUITests: UITestCase {
     func testSettingsLeadsToTheScreenThatExplainsWhatItReads() {
         let app = launch(["-resetState"])
         openPhotoMemoriesSettings(app)
+        // It's under Advanced, at the foot of a lazy list: scroll down to it.
         let link = app.buttons["photoPlacesLink"]
+        for _ in 0 ..< 6 where !link.waitForExistence(timeout: 1) {
+            app.swipeUp()
+        }
         XCTAssertTrue(link.waitForExistence(timeout: 10), "No way to find places in photos in Settings")
         link.tap()
         XCTAssertTrue(app.navigationBars["Photo places"].waitForExistence(timeout: 5))

@@ -120,11 +120,14 @@ struct QuickLogSheet: View {
                             VStack(spacing: Spacing.small) {
                                 BlankKeepsake(collection: collection)
                                 Text(collection.name)
-                                    .font(.caption2.weight(.semibold))
+                                    .typeToken(.caption)
                                     .foregroundStyle(Palette.textPrimary.color)
                                     .multilineTextAlignment(.center)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
+                            // The whole cell's width, not just the blank's, so a long name has
+                            // room to grow and wrap with Dynamic Type (#251).
+                            .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(collection.savourPhrase)
