@@ -17,6 +17,8 @@ struct ScanState: Codable, Equatable {
     var unreadable: Set<String>? = []
     /// Moments read from iCloud: a downloaded copy or the phone's preview (#306).
     var fromICloud: Int? = 0
+    /// Moments from photos shared to Artifacts (#300), most recent share last: offered first.
+    var shared: [String]? = []
     /// What the state was written by; nil before #306.
     var version: Int? = Self.currentVersion
     /// How many moments the library had when the scan last counted.

@@ -1,4 +1,5 @@
 import DesignSystem
+import Inbox
 import Model
 import Storage
 import SwiftData
@@ -37,6 +38,10 @@ public struct AppShellView: View {
     @State private var currentDrawer = CurrentDrawer()
     /// "Show on the Atlas" from a thing's page: switches to the Atlas, which shows it.
     @State private var atlasRequest = AtlasRequest()
+    /// Bumped when photos shared to Artifacts were offered as memories: the Journal opens them.
+    @State private var sharedMemories = 0
+    @State private var isTakingShared = false
+    @Environment(\.scenePhase) private var scenePhase
     /// "Savoured in 6.4 s · it's in your Cafés drawer", for a few seconds after sealing.
     @State private var toast: String?
 
@@ -62,7 +67,7 @@ public struct AppShellView: View {
             )
         }
         .sheet(item: $quickLog, onDismiss: quickLogClosed) { open in
-            QuickLogSheet(drawn: open.drawn) { words, entry in
+            QuickLogSheet(drawn: open.drawn, shared: open.shared) { words, entry in
                 // The shell closes the sheet; the toast shows once it has really gone.
                 pendingToast = words
                 sealedEntry = entry
@@ -99,6 +104,13 @@ public struct AppShellView: View {
         // Outermost, so the sheets presented from here (quick-log, an entry's details) are plum
         // too, not system blue.
         .tint(Palette.brand.color)
+        // What was shared to Artifacts while it was away (#300).
+        .task { await takeShared() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await takeShared() }
+            }
+        }
         .task {
             // The globe's outlines take a moment to build: build them off the main thread now,
             // so opening the Atlas or the Countries drawer doesn't stall on them later.
@@ -140,14 +152,29 @@ public struct AppShellView: View {
         }
     }
 
-    private func openQuickLog(drawing collection: ExperienceCollection?) {
+    private func openQuickLog(drawing collection: ExperienceCollection?, shared: SharedDraft? = nil) {
         guard !isClosingQuickLog else {
-            pendingOpen = PendingQuickLog(drawing: collection)
+            pendingOpen = PendingQuickLog(drawing: collection, shared: shared)
             return
         }
         // A new blank replaces the last keepsake's toast, so the next one shows afresh.
         toast = nil
-        quickLog = OpenQuickLog(drawn: collection)
+        quickLog = OpenQuickLog(drawn: collection, shared: shared)
+    }
+
+    /// Takes photos shared to Artifacts (#300): moments it recognises wait first in the Journal's
+    /// memories, which open; the rest open quick-log with their photos.
+    private func takeShared() async {
+        guard !isTakingShared, let inbox = SharedInbox.shared, !inbox.items().isEmpty else { return }
+        isTakingShared = true
+        defer { isTakingShared = false }
+        let outcome = await SharedPhotoIntake.take(from: inbox, scanner: .shared)
+        if outcome.offered > 0 {
+            selectedTabRaw = AppTab.journal.rawValue
+            sharedMemories += 1
+        } else if let draft = outcome.draft {
+            openQuickLog(drawing: nil, shared: draft)
+        }
     }
 
     /// The sheet has finished closing (sealed, cancelled or swiped away): show the toast, and
@@ -160,7 +187,7 @@ public struct AppShellView: View {
         }
         if let pending = pendingOpen {
             pendingOpen = nil
-            openQuickLog(drawing: pending.drawing)
+            openQuickLog(drawing: pending.drawing, shared: pending.shared)
         }
     }
 
@@ -176,7 +203,10 @@ public struct AppShellView: View {
         switch tab {
         case .journal:
             // A start chip draws its own blank; if that collection is hidden, the grid asks.
-            JournalScreen(onSavour: { kind in openQuickLog(drawing: collections.first { $0.kind == kind }) })
+            JournalScreen(
+                sharedMemories: sharedMemories,
+                onSavour: { kind in openQuickLog(drawing: collections.first { $0.kind == kind }) },
+            )
         case .collections:
             CollectionsScreen()
         case .atlas:
@@ -216,11 +246,13 @@ private struct EditingEntry: Identifiable {
 private struct OpenQuickLog: Identifiable {
     let id = UUID()
     let drawn: ExperienceCollection?
+    var shared: SharedDraft?
 }
 
 /// A quick-log asked for while the last one was still closing.
 private struct PendingQuickLog {
     let drawing: ExperienceCollection?
+    var shared: SharedDraft?
 }
 
 /// The toast after sealing a keepsake: how long it took and which drawer it's in.

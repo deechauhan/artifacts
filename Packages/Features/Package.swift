@@ -10,6 +10,7 @@ let package = Package(
     dependencies: [
         .package(path: "../Core/DesignSystem"),
         .package(path: "../Core/Geo"),
+        .package(path: "../Core/Inbox"),
         .package(path: "../Core/Model"),
         .package(path: "../Core/Ranking"),
         .package(path: "../Core/Sources"),
@@ -21,6 +22,7 @@ let package = Package(
             dependencies: [
                 "DesignSystem",
                 "Geo",
+                "Inbox",
                 "Model",
                 "Ranking",
                 "Sources",
@@ -29,7 +31,7 @@ let package = Package(
         ),
         .testTarget(
             name: "FeaturesTests",
-            dependencies: ["DesignSystem", "Features", "Geo", "Model", "Storage"],
+            dependencies: ["DesignSystem", "Features", "Geo", "Inbox", "Model", "Storage"],
         ),
     ],
 )

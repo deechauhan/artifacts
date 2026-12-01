@@ -1,5 +1,6 @@
 import DesignSystem
 import Features
+import Inbox
 import Storage
 import SwiftData
 import SwiftUI
@@ -25,21 +26,7 @@ struct ArtifactsApp: App {
     init() {
         MemoryScanBackground.register()
         if arguments.contains("-resetState") {
-            UserDefaults.standard.removeObject(forKey: AppTab.storageKey)
-            UserDefaults.standard.removeObject(forKey: "seal.hasLearnedHold")
-            UserDefaults.standard.removeObject(forKey: "onboarding.completed")
-            UserDefaults.standard.removeObject(forKey: "cabinet.front")
-            UserDefaults.standard.removeObject(forKey: "atlas.style")
-            UserDefaults.standard.removeObject(forKey: "atlas.theme")
-            UserDefaults.standard.removeObject(forKey: "atlas.satellite")
-            UserDefaults.standard.removeObject(forKey: "hint.cabinet")
-            UserDefaults.standard.removeObject(forKey: "hint.riffle")
-            UserDefaults.standard.removeObject(forKey: AccentInk.storageKey)
-            AppLockDefaults.reset()
-            HomeStore().reset()
-            // Trips kept or turned down in an earlier run would hide them from this one.
-            VisitDecisions().reset()
-            PhotoMemories.reset()
+            Self.resetState()
         }
         do {
             container = try ArtifactsStore.makeContainer(arguments.contains("-inMemoryStore") ? .inMemory : .standard)
@@ -56,6 +43,10 @@ struct ArtifactsApp: App {
         } catch {
             // Not fatal: the app works without built-ins and seeding retries on next launch.
             print("Seeding built-in collections failed: \(error)")
+        }
+        // A photo shared to Artifacts, as the share extension leaves it (#300), for UI tests.
+        if arguments.contains("-sampleShare") {
+            Self.shareSamplePhoto()
         }
         // Sample keepsakes for screenshots; never written to the real store.
         if arguments.contains("-sampleData"), arguments.contains("-inMemoryStore") {
@@ -81,6 +72,42 @@ struct ArtifactsApp: App {
         {
             try? PreviewData.addStressPlaces(count, to: Repository(context: container.mainContext))
         }
+    }
+
+    /// Clears what an earlier run left (UI state, choices, the photo scan), for UI tests.
+    private static func resetState() {
+        UserDefaults.standard.removeObject(forKey: AppTab.storageKey)
+        UserDefaults.standard.removeObject(forKey: "seal.hasLearnedHold")
+        UserDefaults.standard.removeObject(forKey: "onboarding.completed")
+        UserDefaults.standard.removeObject(forKey: "cabinet.front")
+        UserDefaults.standard.removeObject(forKey: "atlas.style")
+        UserDefaults.standard.removeObject(forKey: "atlas.theme")
+        UserDefaults.standard.removeObject(forKey: "atlas.satellite")
+        UserDefaults.standard.removeObject(forKey: "hint.cabinet")
+        UserDefaults.standard.removeObject(forKey: "hint.riffle")
+        UserDefaults.standard.removeObject(forKey: AccentInk.storageKey)
+        AppLockDefaults.reset()
+        HomeStore().reset()
+        // Trips kept or turned down in an earlier run would hide them from this one.
+        VisitDecisions().reset()
+        PhotoMemories.reset()
+        // Anything a share left that an earlier run didn't take.
+        if let inbox = SharedInbox.shared {
+            inbox.take().forEach(inbox.remove)
+        }
+    }
+
+    /// Leaves a plain plum photo with no time or place in the share inbox (`-sampleShare`).
+    private static func shareSamplePhoto() {
+        guard let inbox = SharedInbox.shared else { return }
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 400)).image { context in
+            UIColor(red: 0.42, green: 0.18, blue: 0.55, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 600, height: 400))
+        }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("shared-sample.jpg")
+        guard let data = image.jpegData(compressionQuality: 0.8), (try? data.write(to: file)) != nil else { return }
+        _ = inbox.take().map(inbox.remove)
+        try? inbox.add(file: file, isVideo: false)
     }
 
     var body: some Scene {

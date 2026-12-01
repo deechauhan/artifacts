@@ -142,8 +142,9 @@ jobs:
     # Only the export signs. The archive is built unsigned: signing it would make Xcode create an
     # "Apple Development: Created via API" certificate on every fresh runner, until the team hits
     # Apple's certificate limit and archiving fails (#325). The export signs with the cloud-managed
-    # Apple Distribution certificate, which is not counted against the limit, and gives the same
-    # entitlements as exporting a signed archive.
+    # Apple Distribution certificate, which is not counted against the limit. The entitlements
+    # (the app group shared with the share extension, #300) are carried into the unsigned archive
+    # by an ad hoc signature first, so the export asks for them.
     needs: release
     if: needs.release.outputs.created == 'true'
     runs-on: xcode-27  # macOS 27 with Xcode 27 (#265)
@@ -200,6 +201,11 @@ jobs:
             -archivePath build/Artifacts.xcarchive \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION="${V#v}" CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+      - name: Carry the entitlements into the archive
+        if: steps.secrets.outputs.ready == 'true'
+        # Unsigned, the archive says nothing of the app group the app shares with its share
+        # extension (#300); an ad hoc signature carries it, and the export then signs with it.
+        run: scripts/carry-entitlements.sh build/Artifacts.xcarchive
       - name: Sign and upload to App Store Connect
         if: steps.secrets.outputs.ready == 'true'
         run: |

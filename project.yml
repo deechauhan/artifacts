@@ -28,6 +28,8 @@ packages:
     path: Packages/Core/Ranking
   DesignSystem:
     path: Packages/Core/DesignSystem
+  Inbox:
+    path: Packages/Core/Inbox
 targets:
   Artifacts:
     type: application
@@ -39,12 +41,16 @@ targets:
       - package: Features
       - package: DesignSystem
       - package: Storage
+      - package: Inbox
+      - target: ShareExtension
     configFiles:
       Debug: Config/App.xcconfig
       Release: Config/App.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.artifacts.Artifacts
+        # The app group its share extension leaves shared photos in (#300).
+        CODE_SIGN_ENTITLEMENTS: App/Artifacts.entitlements
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: App/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Artifacts
@@ -62,6 +68,28 @@ targets:
         # Nothing uses the generated Swift asset symbols; generating them costs an actool run.
         ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: NO
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
+  ShareExtension:
+    # Photos → Share → Artifacts (#300): leaves what's shared in the app group's inbox.
+    type: app-extension
+    platform: iOS
+    sources:
+      - ShareExtension
+    dependencies:
+      - package: Inbox
+      - package: DesignSystem
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.artifacts.Artifacts.Share
+        PRODUCT_NAME: ArtifactsShare
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/ShareExtension.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: ShareExtension/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Artifacts
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
   ArtifactsUITests:
     type: bundle.ui-testing
     platform: iOS

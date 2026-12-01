@@ -28,8 +28,16 @@ struct QuickLogSheet: View {
     /// Called with the toast's words once a keepsake is sealed; the presenter closes the sheet.
     var onSealed: (String, UUID) -> Void = { _, _ in }
 
-    init(drawn: ExperienceCollection? = nil, onSealed: @escaping (String, UUID) -> Void = { _, _ in }) {
+    /// Photos shared to Artifacts that it couldn't place (#300): the keepsake starts with them.
+    let shared: SharedDraft?
+
+    init(
+        drawn: ExperienceCollection? = nil,
+        shared: SharedDraft? = nil,
+        onSealed: @escaping (String, UUID) -> Void = { _, _ in },
+    ) {
         _drawn = State(initialValue: drawn)
+        self.shared = shared
         self.onSealed = onSealed
     }
 
@@ -47,6 +55,7 @@ struct QuickLogSheet: View {
                     QuickLogFlowView(
                         collection: drawn,
                         again: again,
+                        shared: shared,
                         startedAt: startedAt,
                         onSealed: onSealed,
                     )
@@ -100,6 +109,9 @@ struct QuickLogSheet: View {
     private var hand: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.large) {
+                if let shared {
+                    SharedPhotosBanner(draft: shared)
+                }
                 // Or write it in a sentence, where Apple's on-device model is (#316).
                 if SentenceReader.isAvailable {
                     WriteItField(collections: collections) { draft in
@@ -169,5 +181,35 @@ private struct AgainChips: View {
                 }
             }
         }
+    }
+}
+
+/// Over the blanks when photos were shared (#300): them, and the question.
+struct SharedPhotosBanner: View {
+    let draft: SharedDraft
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            Text(draft.photos.count == 1 ? "The photo you shared: what was it?" : "The photos you shared: what were they?")
+                .font(.system(.title3, design: .serif).italic())
+                .foregroundStyle(Palette.textPrimary.color)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Spacing.small) {
+                    ForEach(Array(draft.photos.enumerated()), id: \.offset) { index, photo in
+                        PhotoThumbnail(id: "shared-\(index)", data: photo.thumbnailData).image
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 72, height: 72)
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.small))
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            Text("Pick what kind of thing it was. The keepsake keeps the photos.")
+                .typeToken(.caption)
+                .foregroundStyle(Palette.textSecondary.color)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("sharedPhotos")
     }
 }

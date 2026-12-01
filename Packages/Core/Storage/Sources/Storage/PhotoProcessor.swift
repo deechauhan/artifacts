@@ -14,6 +14,14 @@ public struct ProcessedPhoto: Sendable, Equatable {
     /// Where it was taken, from the photo's GPS metadata.
     public let latitude: Double?
     public let longitude: Double?
+
+    public init(imageData: Data, thumbnailData: Data, takenAt: Date?, latitude: Double?, longitude: Double?) {
+        self.imageData = imageData
+        self.thumbnailData = thumbnailData
+        self.takenAt = takenAt
+        self.latitude = latitude
+        self.longitude = longitude
+    }
 }
 
 /// Turns a picked photo (any format ImageIO reads: HEIC, JPEG, PNG…) into the copies Artifacts keeps.
