@@ -48,12 +48,26 @@ final class JournalUITests: UITestCase {
         XCTAssertTrue(chip.waitForExistence(timeout: 10), "Earlier months aren't folded")
         XCTAssertTrue(chip.label.contains("keepsake"), chip.label)
         attachScreenshot(of: app, named: "journal-calm")
-        let months = app.descendants(matching: .any).matching(identifier: "journalMonth").count
-        chip.tap()
-        XCTAssertTrue(app.buttons["journalFoldMonth"].firstMatch.waitForExistence(timeout: 5), "The month didn't open")
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "journalMonth").count, months + 1)
+        // The chip's month, e.g. "October 2026". (Counting the mastheads depended on how many the
+        // lazy feed had loaded.)
+        let title = String(chip.label.prefix { $0 != "," })
+        // After the swipes the chip can sit under the tab bar or the savour pill: bring it up,
+        // and tap again if the first lands on their edge. Its masthead shows once it opens.
+        bringIntoView(chip, in: app)
+        let opened = app.descendants(matching: .any).matching(identifier: "journalMonth")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        for _ in 0 ..< 3 where !opened.exists {
+            chip.tap()
+            _ = opened.waitForExistence(timeout: 4)
+        }
+        XCTAssertTrue(opened.exists, "No masthead for \(title): the month didn't open")
+        // The fold button closes the month, after its keepsakes, which the lazy feed builds as
+        // they scroll in.
+        let fold = app.buttons["journalFoldMonth"].firstMatch
+        scrollUntilVisible(fold, in: app)
+        bringIntoView(fold, in: app)
         attachScreenshot(of: app, named: "journal-month-open")
-        app.buttons["journalFoldMonth"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["journalFoldMonth"].waitForNonExistence(timeout: 5))
+        fold.tap()
+        XCTAssertTrue(fold.waitForNonExistence(timeout: 5))
     }
 }

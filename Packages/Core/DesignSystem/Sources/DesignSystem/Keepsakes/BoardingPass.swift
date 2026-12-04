@@ -122,7 +122,6 @@ public struct BoardingPass: KeepsakeTemplate {
         }
         .clipShape(NotchedTicket(tear: .fromTrailing(Self.stubWidth)))
         .shadow(color: Palette.textPrimary.color.opacity(0.12), radius: 8, y: 5)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilitySummary)
+        .keepsakeAccessibility(accessibilitySummary)
     }
 }

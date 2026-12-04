@@ -163,7 +163,7 @@ struct AtlasTimeline: View {
             HStack(alignment: .firstTextBaseline) {
                 // The date, large, so you can see time pass.
                 Text(label)
-                    .font(.system(size: 30, weight: .semibold, design: .serif))
+                    .font(.system(.title, design: .serif, weight: .semibold))
                     .foregroundStyle(Palette.textPrimary.color)
                     // No rolling digits: quiet months go by faster than they could roll.
                     .contentTransition(.identity)

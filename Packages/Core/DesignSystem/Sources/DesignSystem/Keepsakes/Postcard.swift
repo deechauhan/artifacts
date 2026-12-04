@@ -87,8 +87,7 @@ public struct Postcard: KeepsakeTemplate {
         .background(KeepsakePaper(seed: city))
         .clipShape(RoundedRectangle(cornerRadius: Radius.keepsake))
         .shadow(color: Palette.textPrimary.color.opacity(0.14), radius: 10, y: 6)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilitySummary)
+        .keepsakeAccessibility(accessibilitySummary)
     }
 
     /// The picture side: the photo, or the accent inked as a dusk sky until there is one.

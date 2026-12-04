@@ -8,6 +8,10 @@ final class AppLockUITests: UITestCase {
         let app = launch(["-resetState", "-fakeAuthenticator"])
         openSettings(app)
         let toggle = app.switches["appLockToggle"]
+        // Settings is a lazy list: the lock is a few sections down.
+        for _ in 0 ..< 6 where !toggle.waitForExistence(timeout: 1) {
+            app.swipeUp()
+        }
         XCTAssertTrue(toggle.waitForExistence(timeout: 10), "No lock toggle in Settings")
         XCTAssertEqual(toggle.value as? String, "0")
         XCTAssertFalse(app.descendants(matching: .any)["appLockDelay"].exists)
@@ -23,6 +27,9 @@ final class AppLockUITests: UITestCase {
         let app = launch(["-resetState", "-fakeAuthenticator"])
         openSettings(app)
         let toggle = app.switches["appLockToggle"]
+        for _ in 0 ..< 6 where !toggle.waitForExistence(timeout: 1) {
+            app.swipeUp()
+        }
         XCTAssertTrue(toggle.waitForExistence(timeout: 10))
         flip(toggle)
         XCTAssertTrue(app.descendants(matching: .any)["appLockDelay"].waitForExistence(timeout: 5))

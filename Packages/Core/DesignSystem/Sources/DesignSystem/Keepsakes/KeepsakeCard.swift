@@ -110,3 +110,19 @@ public enum PaperGrain {
         return context.makeImage()
     }
 }
+
+public extension View {
+    /// A keepsake as one element that says what it is (#74). The words printed on it (RECEIPT,
+    /// a stamp's country, a date in mono) are part of the artefact: they're sized to the paper,
+    /// so they can't follow Dynamic Type the way text does. VoiceOver reads the summary instead,
+    /// and the accessibility tree holds nothing else, so the audit doesn't take the printing for
+    /// text that fails to scale. (Ignoring the children left them in that tree.)
+    func keepsakeAccessibility(_ summary: String) -> some View {
+        accessibilityRepresentation {
+            // An element, not text: the summary isn't laid out, it's read.
+            Color.clear
+                .accessibilityElement()
+                .accessibilityLabel(summary)
+        }
+    }
+}

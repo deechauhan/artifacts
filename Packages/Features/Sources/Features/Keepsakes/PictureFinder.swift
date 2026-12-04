@@ -170,14 +170,24 @@ struct ThingPictureRow: View {
                     .accessibilityLabel("Remove the picture")
                 }
             } else if let query = PictureLookup.query(for: item) {
-                Button("Find a picture", systemImage: "photo.badge.plus") { isFinding = true }
-                    .typeToken(.callout)
-                    .buttonStyle(.borderless)
-                    .tint(Palette.brand.color)
-                    .accessibilityIdentifier("findPicture")
-                    .sheet(isPresented: $isFinding) {
-                        PictureFinderSheet(item: item, query: query)
+                Button {
+                    isFinding = true
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                        Image(systemName: "photo.badge.plus")
+                            .accessibilityHidden(true)
+                        Text("Find a picture")
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .frame(minHeight: 44)
+                }
+                .typeToken(.callout)
+                .buttonStyle(.borderless)
+                .tint(Palette.brand.color)
+                .accessibilityIdentifier("findPicture")
+                .sheet(isPresented: $isFinding) {
+                    PictureFinderSheet(item: item, query: query)
+                }
             }
         }
     }
