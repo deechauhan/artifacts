@@ -72,8 +72,7 @@ public struct PassportStamp: KeepsakeTemplate {
         .background { StampOutline(shape: shape, ink: ink.color) }
         .opacity(0.88)
         .paperTilt(Tilt.degrees(for: code, max: Tilt.stampMax))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilitySummary)
+        .keepsakeAccessibility(accessibilitySummary)
     }
 }
 

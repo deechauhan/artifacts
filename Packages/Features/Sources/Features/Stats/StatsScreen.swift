@@ -8,6 +8,7 @@ import SwiftUI
 /// twelve months) and for each drawer (its standout, and for ranked drawers the best in each
 /// country). Reached from the Collections toolbar.
 struct StatsScreen: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Query(sort: [SortDescriptor(\ExperienceCollection.sortIndex), SortDescriptor(\ExperienceCollection.name)])
     private var collections: [ExperienceCollection]
 
@@ -47,7 +48,11 @@ struct StatsScreen: View {
 
     /// The headline numbers as serif stat tiles (never a bare 0: an empty tile says so).
     private func tiles(_ stats: LookBackStats) -> some View {
-        HStack(alignment: .top, spacing: Spacing.medium) {
+        // Side by side, or one above another at the largest text sizes, so captions have room.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.medium))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.medium))
+        return layout {
             StatTile(
                 value: stats.entries > 0 ? stats.entries.formatted() : nil,
                 caption: stats.entries == 1 ? "thing savoured" : "things savoured",
@@ -86,7 +91,7 @@ private struct StatTile: View {
                 Text(caption)
                     .typeToken(.caption)
                     .foregroundStyle(Palette.textSecondary.color)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(empty)
                     .font(.system(.callout, design: .serif).italic())
@@ -135,6 +140,9 @@ private struct MonthsChart: View {
                 }
             }
             .frame(height: 160)
+            // One element, its axes inside it: the axis labels are drawn text that VoiceOver
+            // otherwise can't reach. The summary reads the months out.
+            .accessibilityElement(children: .combine)
             .accessibilityLabel("Things savoured each month")
             .accessibilityValue(LookBackStats.chartSummary(months))
             .accessibilityIdentifier("monthsChart")
@@ -167,6 +175,7 @@ private struct DrawerStatsCard: View {
                 VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text("Best in each country")
                         .typeToken(.ticketLabel)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(Palette.textSecondary.color)
                     ForEach(stats.leadersByCountry) { leader in
                         HStack {

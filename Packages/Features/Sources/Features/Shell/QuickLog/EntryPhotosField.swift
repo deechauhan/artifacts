@@ -43,6 +43,8 @@ struct EntryPhotosField: View {
                     // PhotosPicker's label isn't main-actor isolated, so a plain font, not typeToken.
                     Label("Add photos", systemImage: "photo.on.rectangle.angled")
                         .font(.callout)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("addPhotosButton")
                 if isProcessing {

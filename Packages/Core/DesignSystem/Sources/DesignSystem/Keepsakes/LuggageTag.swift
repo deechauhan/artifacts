@@ -62,8 +62,7 @@ public struct LuggageTag: KeepsakeTemplate {
                 .accessibilityHidden(true)
         }
         .shadow(color: Palette.textPrimary.color.opacity(0.12), radius: 10, y: 6)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilitySummary)
+        .keepsakeAccessibility(accessibilitySummary)
     }
 }
 
